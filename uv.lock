@@ -706,7 +706,6 @@ name = "tetote"
 version = "0.1.0"
 source = { virtual = "." }
 dependencies = [
-    { name = "coverage" },
     { name = "django" },
     { name = "django-admin-sortable2" },
     { name = "django-environ" },
@@ -722,6 +721,7 @@ dependencies = [
 
 [package.dev-dependencies]
 dev = [
+    { name = "coverage" },
     { name = "playwright" },
     { name = "pre-commit" },
     { name = "ruff" },
@@ -729,7 +729,6 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "coverage", specifier = ">=7.13.4" },
     { name = "django", specifier = ">=6.0.8" },
     { name = "django-admin-sortable2", specifier = ">=2.3.1" },
     { name = "django-environ", specifier = ">=0.13.0" },
@@ -745,6 +744,7 @@ requires-dist = [
 
 [package.metadata.requires-dev]
 dev = [
+    { name = "coverage", specifier = ">=7.13.4" },
     { name = "playwright", specifier = ">=1.60.0" },
     { name = "pre-commit", specifier = ">=4.5.1" },
     { name = "ruff", specifier = ">=0.15.5" },

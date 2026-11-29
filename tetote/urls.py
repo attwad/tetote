@@ -9,6 +9,7 @@ from django.contrib.sitemaps import Sitemap
 from django.contrib.sitemaps.views import sitemap
 from django.http import HttpRequest, HttpResponse
 from django.urls import include, path, reverse
+from blog.sitemaps import BlogSitemap
 from integrations.views import stripe_webhook
 from markdownx.views import ImageUploadView, MarkdownifyView
 
@@ -23,11 +24,16 @@ class StaticViewSitemap(Sitemap):
     def items(self) -> List[str]:
         return [
             "shop:home",
-            "shop:cart",
             "shop:product_list",
+            "shop:about_us",
+            "shop:contact",
+            "shop:care_instructions",
+            "shop:product_characteristics",
+            "shop:delivery_policy",
             "shop:privacy_policy",
             "shop:return_policy",
             "shop:terms",
+            "blog:index",
         ]
 
     def location(self, item: str) -> str:
@@ -38,6 +44,7 @@ sitemaps = {
     "static": StaticViewSitemap,
     "products": ProductSitemap,
     "brands": BrandSitemap,
+    "blog": BlogSitemap,
 }
 
 
@@ -45,6 +52,7 @@ def robots_txt(request: HttpRequest) -> HttpResponse:
     lines = [
         "User-agent: *",
         "Allow: /",
+        "Disallow: /pos/",
         f"Sitemap: {request.build_absolute_uri('/sitemap.xml')}",
     ]
     return HttpResponse("\n".join(lines), content_type="text/plain")

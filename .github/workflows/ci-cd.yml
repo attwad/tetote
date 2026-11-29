@@ -70,11 +70,19 @@ jobs:
       - name: Collect Static Files
         run: uv run python manage.py collectstatic --noinput
 
-      - name: Run Ruff Check
-        run: uv run ruff check .
+      - name: Run Ruff Check & Format
+        run: |
+          uv run ruff check .
+          uv run ruff format --check .
 
-      - name: Run Unit Tests
-        run: npm run test:unit
+      - name: Check Django Migrations
+        run: uv run python manage.py makemigrations --check --dry-run
+
+      - name: Run Unit Tests & Enforce Coverage
+        run: |
+          uv run coverage run --omit='*/migrations/*,*/tests*,shop/test_*,shop/playwright_tests.py' manage.py test
+          uv run coverage report --skip-empty --fail-under=95
+          npx vitest run
 
       - name: Run Integration Tests
         run: npm run test:integration
@@ -108,9 +116,9 @@ jobs:
       - name: Install Dependencies, Setup, Migrations, Static Assets Collection
         working-directory: /var/www/tetote-dev
         run: |
-          npm install
+          npm ci
           npm run build
-          ~/.local/bin/uv sync
+          ~/.local/bin/uv sync --frozen --no-dev
           ~/.local/bin/uv run python manage.py migrate --noinput
           ~/.local/bin/uv run python manage.py collectstatic --noinput
 
@@ -146,9 +154,9 @@ jobs:
       - name: Install Dependencies & Setup
         working-directory: /var/www/tetote-prod
         run: |
-          npm install
+          npm ci
           npm run build
-          ~/.local/bin/uv sync
+          ~/.local/bin/uv sync --frozen --no-dev
           ~/.local/bin/uv run python manage.py migrate --noinput
           ~/.local/bin/uv run python manage.py collectstatic --noinput
 

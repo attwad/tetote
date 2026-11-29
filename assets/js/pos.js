@@ -158,6 +158,15 @@ export function initPosApp() {
     const i18nStockLimit = appEl.dataset.i18nStockLimit || 'Only X left in stock';
     const i18nCopied = appEl.dataset.i18nCopied || 'Amount copied to clipboard';
     const i18nReceiptSent = appEl.dataset.i18nReceiptSent || 'Receipt sent!';
+    const i18nNoImage = appEl.dataset.i18nNoImage || 'No image';
+    const i18nPosBadge = appEl.dataset.i18nPosBadge || 'POS';
+    const i18nLeft = appEl.dataset.i18nLeft || 'X left';
+    const i18nCheckoutError = appEl.dataset.i18nCheckoutError || 'Checkout error';
+    const i18nNetworkCheckoutError =
+        appEl.dataset.i18nNetworkCheckoutError || 'Network error starting checkout';
+    const i18nReceiptError = appEl.dataset.i18nReceiptError || 'Error sending receipt';
+    const i18nNetworkReceiptError =
+        appEl.dataset.i18nNetworkReceiptError || 'Network error sending receipt';
 
     const initialState = readPosUrlState(window.location.href);
     let filters = {
@@ -322,13 +331,13 @@ export function initPosApp() {
             } else {
                 const noImg = document.createElement('div');
                 noImg.className = 'w-full aspect-square bg-brand-border/40 rounded-[2px] mb-2 flex items-center justify-center text-brand-muted text-xs';
-                noImg.textContent = 'No image';
+                noImg.textContent = i18nNoImage;
                 imageWrapper.appendChild(noImg);
             }
 
             const stockBadge = document.createElement('span');
             stockBadge.className = 'absolute top-1.5 right-1.5 bg-white/90 px-1.5 py-0.5 text-[0.75rem] rounded border border-brand-border text-brand-text';
-            stockBadge.textContent = p.pos_only ? 'POS' : `${p.stock} left`;
+            stockBadge.textContent = p.pos_only ? i18nPosBadge : i18nLeft.replace('X', String(p.stock));
             imageWrapper.appendChild(stockBadge);
 
             const brandEl = document.createElement('p');
@@ -594,7 +603,7 @@ export function initPosApp() {
             });
             const data = await resp.json();
             if (!resp.ok) {
-                showToast(data.error || 'Checkout error', 'error');
+                showToast(data.error || i18nCheckoutError, 'error');
                 return;
             }
 
@@ -640,7 +649,7 @@ export function initPosApp() {
             stopPolling();
             pollInterval = setInterval(checkSaleStatus, 2000);
         } catch {
-            showToast('Network error starting checkout', 'error');
+            showToast(i18nNetworkCheckoutError, 'error');
         } finally {
             isStartingCheckout = false;
             paymentButtons.forEach(btn => {
@@ -872,13 +881,13 @@ export function initPosApp() {
                 });
                 const data = await resp.json();
                 if (!resp.ok) {
-                    showToast(data.error || 'Error sending receipt', 'error');
+                    showToast(data.error || i18nReceiptError, 'error');
                     return;
                 }
                 showCompletedScreen(data);
                 showToast(i18nReceiptSent, 'info');
             } catch {
-                showToast('Network error sending receipt', 'error');
+                showToast(i18nNetworkReceiptError, 'error');
             }
         });
     }

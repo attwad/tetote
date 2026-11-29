@@ -52,3 +52,12 @@ class TranslationTests(TestCase):
 
         with translation.override("fr"):
             self.assertEqual(self.brand.name, "Bizen French")
+
+    def test_german_legal_pages_render_german_content(self):
+        privacy_resp = self.client.get("/de/privacy-policy/")
+        self.assertEqual(privacy_resp.status_code, 200)
+        self.assertContains(privacy_resp, "Datenschutzerklärung")
+
+        terms_resp = self.client.get("/de/terms/")
+        self.assertEqual(terms_resp.status_code, 200)
+        self.assertContains(terms_resp, "Allgemeine Geschäftsbedingungen")

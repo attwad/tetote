@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-06-20 18:55+0000\n"
+"POT-Creation-Date: 2026-11-29 17:45+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -18,237 +18,415 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n > 1);\n"
 
-#: shop/admin.py:27 shop/admin.py:29
+#: blog/models.py:17
+msgid "Cover Image"
+msgstr "Image de couverture"
+
+#: blog/models.py:18
+msgid "Optional cover image for the blog post"
+msgstr "Image de couverture facultative pour l'article de blog"
+
+#: shop/admin.py:29 shop/admin.py:31
 msgid "tetote admin room"
-msgstr ""
+msgstr "Espace d'administration tetote"
 
-#: shop/admin.py:28
+#: shop/admin.py:30
 msgid "tetote Admin"
-msgstr ""
+msgstr "tetote Admin"
 
-#: shop/admin.py:84
-#, fuzzy
-#| msgid "Previous"
+#: shop/admin.py:86
 msgid "Preview"
-msgstr "Précédent"
+msgstr "Aperçu"
 
-#: shop/admin.py:140
+#: shop/admin.py:144
 msgid "Stripe Dashboard URL"
-msgstr ""
+msgstr "URL du tableau de bord Stripe"
 
-#: shop/models.py:10 shop/models.py:38 shop/models.py:50 shop/models.py:67
+#: shop/admin.py:259
+msgid "Line Total (CHF)"
+msgstr "Total de la ligne (CHF)"
+
+#: shop/admin.py:302 templates/shop/pos.html:233
+msgid "Subtotal"
+msgstr "Sous-total"
+
+#: shop/admin.py:306 templates/shop/pos.html:159 templates/shop/pos.html:237
+msgid "Discount"
+msgstr "Remise"
+
+#: shop/admin.py:310 templates/shop/cart.html:40 templates/shop/pos.html:241
+msgid "Total"
+msgstr "Total"
+
+#: shop/admin.py:314
+msgid "Stripe Payment"
+msgstr "Paiement Stripe"
+
+#: shop/models.py:9 shop/models.py:46 shop/models.py:58 shop/models.py:75
 msgid "Name"
 msgstr "Nom"
 
-#: shop/models.py:11 shop/models.py:39 shop/models.py:51 shop/models.py:68
+#: shop/models.py:10 shop/models.py:47 shop/models.py:59 shop/models.py:76
 msgid "Slug"
 msgstr "Slug"
 
-#: shop/models.py:13
-#, fuzzy
-#| msgid "Content"
+#: shop/models.py:12
 msgid "Content Slug"
-msgstr "Contenu"
+msgstr "Slug de contenu"
 
-#: shop/models.py:16
+#: shop/models.py:15
 msgid "The slug for the static markdown page (e.g., bizen)"
-msgstr ""
+msgstr "Le slug de la page Markdown statique (ex. : bizen)"
 
-#: shop/models.py:20 shop/models.py:81 templates/shop/product_detail.html:82
+#: shop/models.py:18
+msgid "Hero Image"
+msgstr "Image d'en-tête"
+
+#: shop/models.py:23
+msgid "Optional hero banner image displayed at the top of the brand page."
+msgstr "Image bannière facultative affichée en haut de la page de la marque."
+
+#: shop/models.py:28 shop/models.py:96 templates/shop/product_detail.html:82
 msgid "Brand"
 msgstr "Marque"
 
-#: shop/models.py:21 templates/base.html:53 templates/base.html:111
+#: shop/models.py:29 templates/base.html:53 templates/base.html:111
 msgid "Brands"
 msgstr "Marques"
 
-#: shop/models.py:42 shop/models.py:89 templates/shop/product_detail.html:85
+#: shop/models.py:50 shop/models.py:104 templates/shop/product_detail.html:85
 #: templates/shop/product_list.html:39
 msgid "Glaze"
 msgstr "Émaux"
 
-#: shop/models.py:43
+#: shop/models.py:51
 msgid "Glazes"
 msgstr "Émaux"
 
-#: shop/models.py:54 shop/models.py:97
+#: shop/models.py:62 shop/models.py:112
 msgid "Product Type"
 msgstr "Type de produit"
 
-#: shop/models.py:55
+#: shop/models.py:63
 msgid "Product Types"
 msgstr "Types de produit"
 
-#: shop/models.py:63
+#: shop/models.py:71
 msgid "Stripe Product ID"
 msgstr "ID Produit Stripe"
 
-#: shop/models.py:65
+#: shop/models.py:73
 msgid "Stripe Price ID"
 msgstr "ID Prix Stripe"
 
-#: shop/models.py:66
+#: shop/models.py:74
 msgid "Stripe Name"
 msgstr "Nom Stripe"
 
-#: shop/models.py:69 templates/shop/product_detail.html:126
+#: shop/models.py:77 templates/shop/product_detail.html:126
 msgid "Description"
 msgstr "Description"
 
-#: shop/models.py:70 templates/shop/product_detail.html:134
+#: shop/models.py:78 templates/shop/product_detail.html:134
 msgid "Details"
 msgstr "Détails"
 
-#: shop/models.py:71
+#: shop/models.py:79
 msgid "Price (CHF cents)"
 msgstr "Prix (centimes CHF)"
 
-#: shop/models.py:72
+#: shop/models.py:80
 msgid "Stock Quantity"
 msgstr "Quantité disponible"
 
-#: shop/models.py:73 templates/shop/product_detail.html:69
+#: shop/models.py:81 templates/shop/product_detail.html:69
 #: templates/shop/product_list.html:68 templates/shop/product_list.html:136
 msgid "Soon in stock"
-msgstr ""
+msgstr "Bientôt en stock"
 
-#: shop/models.py:74
+#: shop/models.py:82
 msgid "Public"
 msgstr "Public"
 
-#: shop/models.py:99
+#: shop/models.py:84
+msgid "POS Only"
+msgstr "POS uniquement"
+
+#: shop/models.py:87
+msgid ""
+"If checked (along with Public), this item appears only in /pos/ without "
+"stock tracking, and is hidden from the online shop."
+msgstr "Si coché (avec Public), cet article apparaît uniquement dans /pos/ sans suivi de stock et est masqué dans la boutique en ligne."
+
+#: shop/models.py:114
 msgid "Date Added"
 msgstr "Date d'ajout"
 
-#: shop/models.py:102 shop/models.py:136
+#: shop/models.py:117 shop/models.py:152 shop/models.py:336
 msgid "Product"
 msgstr "Produit"
 
-#: shop/models.py:103
+#: shop/models.py:118
 msgid "Products"
 msgstr "Produits"
 
-#: shop/models.py:138
+#: shop/models.py:154
 msgid "Image URL"
 msgstr "URL de l'image"
 
-#: shop/models.py:140
-#, fuzzy
-#| msgid "Image URL"
+#: shop/models.py:156
 msgid "Image File"
-msgstr "URL de l'image"
+msgstr "Fichier image"
 
-#: shop/models.py:142 shop/models.py:204
+#: shop/models.py:158 shop/models.py:220
 msgid "Order"
 msgstr "Ordre"
 
-#: shop/models.py:145
+#: shop/models.py:161
 msgid "Product Image"
 msgstr "Image du produit"
 
-#: shop/models.py:146
+#: shop/models.py:162
 msgid "Product Images"
 msgstr "Images du produit"
 
-#: shop/models.py:163
+#: shop/models.py:179
 msgid "Announcement Text"
 msgstr "Texte de l'annonce"
 
-#: shop/models.py:164
+#: shop/models.py:180
 msgid "Is Active"
 msgstr "Est actif"
 
-#: shop/models.py:168
+#: shop/models.py:184
 msgid "Store Announcement"
 msgstr "Annonce de la boutique"
 
-#: shop/models.py:169
+#: shop/models.py:185
 msgid "Store Announcements"
 msgstr "Annonces de la boutique"
 
-#: shop/models.py:176
+#: shop/models.py:192
 msgid "Sales Paused"
 msgstr "Ventes suspendues"
 
-#: shop/models.py:179 shop/models.py:180 shop/models.py:183
+#: shop/models.py:195 shop/models.py:196 shop/models.py:199
 msgid "Store Settings"
 msgstr "Paramètres de la boutique"
 
-#: shop/models.py:187
-#, fuzzy
-#| msgid "Image URL"
+#: shop/models.py:203
 msgid "Image"
-msgstr "URL de l'image"
+msgstr "Image"
 
-#: shop/models.py:188
+#: shop/models.py:204
 msgid "Alt Text"
-msgstr ""
+msgstr "Texte alternatif"
 
-#: shop/models.py:190
-#, fuzzy
-#| msgid "Brand Image"
+#: shop/models.py:206
 msgid "Overlay Image"
-msgstr "Image de la marque"
+msgstr "Image de superposition"
 
-#: shop/models.py:195
+#: shop/models.py:211
 msgid "Optional SVG overlay centered horizontally and stuck to the right."
-msgstr ""
+msgstr "Superposition SVG facultative centrée verticalement et alignée à droite."
 
-#: shop/models.py:199
+#: shop/models.py:215
 msgid "Link"
-msgstr ""
+msgstr "Lien"
 
-#: shop/models.py:202
+#: shop/models.py:218
 msgid "Internal path (e.g. /shop/) or external URL"
-msgstr ""
+msgstr "Chemin interne (ex. /shop/) ou URL externe"
 
-#: shop/models.py:208
-#, fuzzy
-#| msgid "Product Image"
+#: shop/models.py:224
 msgid "Carousel Image"
-msgstr "Image du produit"
+msgstr "Image du carrousel"
 
-#: shop/models.py:209
-#, fuzzy
-#| msgid "Product Images"
+#: shop/models.py:225
 msgid "Carousel Images"
-msgstr "Images du produit"
+msgstr "Images du carrousel"
 
-#: shop/test_maintenance.py:18 shop/test_maintenance.py:30
-#: shop/test_maintenance.py:37 shop/test_maintenance.py:56
-#: templates/shop/wip.html:9
-msgid "Coming Soon"
-msgstr "Bientôt disponible"
+#: shop/models.py:257
+msgid "Pending"
+msgstr "En attente"
 
-#: shop/views.py:228
+#: shop/models.py:258
+msgid "Completed"
+msgstr "Terminé"
+
+#: shop/models.py:259
+msgid "Canceled"
+msgstr "Annulé"
+
+#: shop/models.py:266 templates/shop/pos.html:253
+msgid "Card Reader (POS)"
+msgstr "Lecteur de carte (POS)"
+
+#: shop/models.py:267
+msgid "Tap to Pay (Card)"
+msgstr "Tap to Pay (Carte)"
+
+#: shop/models.py:268
+msgid "TWINT"
+msgstr "TWINT"
+
+#: shop/models.py:272
+msgid "Status"
+msgstr "Statut"
+
+#: shop/models.py:275
+msgid "Payment Method"
+msgstr "Mode de paiement"
+
+#: shop/models.py:280
+msgid "Subtotal (CHF cents)"
+msgstr "Sous-total (centimes CHF)"
+
+#: shop/models.py:281
+msgid "Discount (CHF cents)"
+msgstr "Remise (centimes CHF)"
+
+#: shop/models.py:282
+msgid "Total (CHF cents)"
+msgstr "Total (centimes CHF)"
+
+#: shop/models.py:283
+msgid "Customer Email"
+msgstr "E-mail du client"
+
+#: shop/models.py:285
+msgid "Stripe PaymentIntent ID"
+msgstr "ID PaymentIntent Stripe"
+
+#: shop/models.py:288
+msgid "TWINT Redirect URL"
+msgstr "URL de redirection TWINT"
+
+#: shop/models.py:290
+msgid "Receipt Sent"
+msgstr "Reçu envoyé"
+
+#: shop/models.py:291
+msgid "Created At"
+msgstr "Créé le"
+
+#: shop/models.py:292
+msgid "Completed At"
+msgstr "Terminé le"
+
+#: shop/models.py:295 shop/models.py:330
+msgid "POS Sale"
+msgstr "Vente POS"
+
+#: shop/models.py:296
+msgid "POS Sales"
+msgstr "Ventes POS"
+
+#: shop/models.py:338
+msgid "Quantity"
+msgstr "Quantité"
+
+#: shop/models.py:339
+msgid "Unit Price (CHF cents)"
+msgstr "Prix unitaire (centimes CHF)"
+
+#: shop/models.py:342
+msgid "POS Sale Item"
+msgstr "Article de vente POS"
+
+#: shop/models.py:343
+msgid "POS Sale Items"
+msgstr "Articles de vente POS"
+
+#: shop/views.py:293
 msgid "Checkout is temporarily disabled"
 msgstr "Le paiement est temporairement désactivé"
 
-#: shop/views.py:236
+#: shop/views.py:301 shop/views.py:449 shop/views.py:756
 msgid "Invalid request data"
 msgstr "Données de requête invalides"
 
-#: shop/views.py:239
+#: shop/views.py:304
 msgid "Cart is empty"
 msgstr "Votre panier est vide."
 
-#: shop/views.py:254
+#: shop/views.py:319
 msgid "Invalid cart items"
 msgstr "Articles du panier invalides"
 
-#: shop/views.py:270
+#: shop/views.py:335
 #, python-format
 msgid "Product with price %(price_id)s not found"
 msgstr "Produit avec le prix %(price_id)s non trouvé"
 
-#: shop/views.py:279
+#: shop/views.py:344 shop/views.py:519
 #, python-format
 msgid "Only %(qty)s left of %(name)s"
 msgstr "Seulement %(qty)s restant(s) pour %(name)s"
 
-#: shop/views.py:326
+#: shop/views.py:387 templates/shop/cart.html:229 templates/shop/cart.html:231
 msgid "An error occurred while creating the checkout session"
-msgstr ""
+msgstr "Une erreur s'est produite lors de la création de la session de paiement"
+
+#: shop/views.py:453
+msgid "No items selected"
+msgstr "Aucun article sélectionné"
+
+#: shop/views.py:461
+msgid "Invalid payment method"
+msgstr "Mode de paiement invalide"
+
+#: shop/views.py:466
+msgid "Invalid discount amount"
+msgstr "Montant de remise invalide"
+
+#: shop/views.py:469
+msgid "Discount cannot be negative"
+msgstr "La remise ne peut pas être négative"
+
+#: shop/views.py:477 shop/views.py:772
+msgid "Please enter a valid email address"
+msgstr "Veuillez saisir une adresse e-mail valide"
+
+#: shop/views.py:492
+msgid "Invalid items selected"
+msgstr "Articles sélectionnés invalides"
+
+#: shop/views.py:496
+msgid "POS card reader is not configured"
+msgstr "Le lecteur de carte POS n'est pas configuré"
+
+#: shop/views.py:514
+msgid "Product not found or not public"
+msgstr "Produit introuvable ou non public"
+
+#: shop/views.py:529
+msgid "Discount must be less than the subtotal"
+msgstr "La remise doit être inférieure au sous-total"
+
+#: shop/views.py:535
+msgid "Total amount must be at least CHF 0.50"
+msgstr "Le montant total doit être d'au moins CHF 0.50"
+
+#: shop/views.py:615
+msgid "Failed to initiate card payment on POS reader"
+msgstr "Échec du lancement du paiement par carte sur le lecteur POS"
+
+#: shop/views.py:663
+msgid "Failed to initialize TWINT payment with Stripe"
+msgstr "Échec de l'initialisation du paiement TWINT avec Stripe"
+
+#: shop/views.py:784
+msgid "Failed to send receipt via Stripe"
+msgstr "Échec de l'envoi du reçu via Stripe"
+
+#: shop/views.py:789
+msgid "Cannot send receipt for a canceled sale"
+msgstr "Impossible d'envoyer un reçu pour une vente annulée"
+
+#: shop/views.py:792
+msgid "Invalid action"
+msgstr "Action invalide"
 
 #: templates/404.html:4
 msgid "Page Not Found"
@@ -268,7 +446,7 @@ msgstr "Retour à la boutique"
 
 #: templates/base.html:7
 msgid "Artisanal Japanese ceramics, handcrafted pottery, and tableware."
-msgstr ""
+msgstr "Céramiques japonaises artisanales, poteries faites main et arts de la table."
 
 #: templates/base.html:48 templates/base.html:106
 #: templates/shop/about_us.html:4
@@ -281,7 +459,7 @@ msgid "Shop"
 msgstr "Boutique"
 
 #: templates/base.html:65 templates/base.html:122
-#: templates/blog/blog_list.html:4 templates/blog/blog_list.html:9
+#: templates/blog/blog_list.html:4 templates/blog/blog_list.html:8
 msgid "Blog"
 msgstr "Blog"
 
@@ -310,8 +488,8 @@ msgstr "Politique de livraison"
 msgid "Return Policy"
 msgstr "Politique de retour"
 
-#: templates/blog/blog_detail.html:13 templates/blog/blog_list.html:19
-#: templates/shop/home.html:58
+#: templates/blog/blog_detail.html:13 templates/blog/blog_list.html:34
+#: templates/shop/home.html:56
 msgid "Draft"
 msgstr "Brouillon"
 
@@ -320,12 +498,10 @@ msgid "Published on"
 msgstr "Publié le"
 
 #: templates/blog/blog_detail.html:28
-#, fuzzy
-#| msgid "Back to Blog"
 msgid "Back to Blog"
-msgstr "Retour au Blog"
+msgstr "Retour au blog"
 
-#: templates/blog/blog_list.html:31
+#: templates/blog/blog_list.html:46
 msgid "We are sorry, there are no blog posts yet."
 msgstr "Nous sommes désolés, il n'y a pas encore d'articles sur le blog."
 
@@ -334,30 +510,24 @@ msgid "There are no news items at the moment."
 msgstr "Aucun article pour le moment"
 
 #: templates/news/news_item.html:19
-#, fuzzy
-#| msgid "Back to Blog"
 msgid "Back to"
-msgstr "Retour au Blog"
+msgstr "Retour à"
 
 #: templates/shop/about_us.html:5
 msgid ""
 "Our mission: connecting traditional Japanese ceramic artists with the world."
-msgstr ""
+msgstr "Notre mission : relier les céramistes japonais traditionnels au reste du monde."
 
 #: templates/shop/brand_detail.html:5
 #, python-format
 msgid "Handcrafted Japanese ceramics and pottery by %(brand_name)s."
-msgstr ""
+msgstr "Céramiques et poteries japonaises artisanales par %(brand_name)s."
 
-#: templates/shop/brand_detail.html:9
-msgid "Deidei"
-msgstr "Deidei"
-
-#: templates/shop/brand_detail.html:20
+#: templates/shop/brand_detail.html:26
 msgid "No description available for this brand."
-msgstr ""
+msgstr "Aucune description disponible pour cette marque."
 
-#: templates/shop/brand_detail.html:27
+#: templates/shop/brand_detail.html:33
 msgid "View the Collection"
 msgstr "Voir la collection"
 
@@ -376,7 +546,7 @@ msgstr ""
 "Vous souhaitez en savoir plus sur les caractéristiques uniques des "
 "céramiques ?"
 
-#: templates/shop/care_instructions.html:15
+#: templates/shop/care_instructions.html:16
 msgid "View Product Characteristics"
 msgstr "Voir les caractéristiques du produit"
 
@@ -388,56 +558,56 @@ msgstr "Votre sélection"
 msgid "Review your selection and proceed to checkout."
 msgstr "Consultez votre sélection et procédez au paiement."
 
-#: templates/shop/cart.html:18
-msgid "Total"
-msgstr "Total"
+#: templates/shop/cart.html:21
+msgid "Qty"
+msgstr "Qté"
 
-#: templates/shop/cart.html:20
+#: templates/shop/cart.html:26
+msgid "Remove"
+msgstr "Supprimer"
+
+#: templates/shop/cart.html:42
 msgid "shipping: calculated at checkout"
 msgstr "livraison : calculée lors du paiement"
 
-#: templates/shop/cart.html:25
+#: templates/shop/cart.html:47
 msgid "Clear selection"
 msgstr "Vider la sélection"
 
-#: templates/shop/cart.html:27
+#: templates/shop/cart.html:49
 msgid "Checkout Paused"
 msgstr "Paiement suspendu"
 
-#: templates/shop/cart.html:29
+#: templates/shop/cart.html:51 templates/shop/pos.html:125
 msgid "Checkout"
 msgstr "Paiement"
 
-#: templates/shop/cart.html:33
+#: templates/shop/cart.html:55
 msgid "We have temporarily paused online sales. Please check back later."
 msgstr ""
 "Nous avons temporairement suspendu les ventes en ligne. Merci de revenir "
 "plus tard"
 
-#: templates/shop/cart.html:39
+#: templates/shop/cart.html:61
 msgid "Your cart is empty."
 msgstr "Votre panier est vide."
 
-#: templates/shop/cart.html:41
+#: templates/shop/cart.html:63
 msgid "Go Shopping"
 msgstr "Aller à la boutique"
 
-#: templates/shop/cart.html:101
-msgid "Qty"
-msgstr "Qté"
+#: templates/shop/cart.html:106
+msgid "Unable to load cart details. Please try again."
+msgstr "Impossible de charger les détails du panier. Veuillez réessayer."
 
-#: templates/shop/cart.html:107
-msgid "Remove"
-msgstr "Supprimer"
-
-#: templates/shop/cart.html:124 templates/shop/product_detail.html:158
+#: templates/shop/cart.html:179 templates/shop/product_detail.html:165
 msgid ""
 "Only X items are available in stock. If you need more, please contact us!"
 msgstr ""
 "Seulement X articles sont disponibles en stock. Si vous en avez besoin de "
 "plus, merci de nous contacter."
 
-#: templates/shop/cart.html:143
+#: templates/shop/cart.html:198
 msgid "Are you sure you want to clear your cart?"
 msgstr "Êtes-vous sûr de vouloir vider votre panier ?"
 
@@ -493,19 +663,19 @@ msgstr "Instagram"
 msgid "Operating Hours (for Shipping):"
 msgstr "Heures d'ouverture (pour l'expédition) :"
 
-#: templates/shop/contact.html:51
+#: templates/shop/contact.html:53
 msgid "Mon-Fri"
 msgstr "Lun-Ven"
 
-#: templates/shop/contact.html:52
+#: templates/shop/contact.html:57
 msgid "Sat, Sun, & Public Holidays"
 msgstr "Sam, Dim & Jours Fériés"
 
-#: templates/shop/contact.html:52
+#: templates/shop/contact.html:58
 msgid "closed"
 msgstr "fermé"
 
-#: templates/shop/contact.html:59
+#: templates/shop/contact.html:67
 msgid ""
 "Please check also <a href=\"/blog/business-calendar-2026/\" "
 "class=\"underline underline-offset-4 decoration-[1px] hover:opacity-70 "
@@ -520,19 +690,204 @@ msgstr ""
 msgid "Shipping methods, costs, and delivery times."
 msgstr "Modes d'expédition, frais et délais de livraison."
 
-#: templates/shop/home.html:11
-#, fuzzy
-#| msgid "Hero Image URL"
+#: templates/shop/home.html:9
 msgid "Hero Image Carousel"
-msgstr "URL de l'image principale"
+msgstr "Carrousel d'images"
 
-#: templates/shop/home.html:51
+#: templates/shop/home.html:49
 msgid "Latest News"
 msgstr "Actualités"
 
-#: templates/shop/home.html:77
+#: templates/shop/home.html:75
 msgid "Enter the Shop"
 msgstr "Accéder à la boutique"
+
+#: templates/shop/pos.html:8 templates/shop/pos.html:40
+msgid "Market POS"
+msgstr "POS Marché"
+
+#: templates/shop/pos.html:22
+msgid "Only X left in stock"
+msgstr "Plus que X en stock"
+
+#: templates/shop/pos.html:23
+msgid "Copied to clipboard"
+msgstr "Copié dans le presse-papiers"
+
+#: templates/shop/pos.html:24
+msgid "Receipt emailed"
+msgstr "Reçu envoyé par e-mail"
+
+#: templates/shop/pos.html:25
+msgid "No image"
+msgstr "Pas d'image"
+
+#: templates/shop/pos.html:26
+msgid "POS"
+msgstr "POS"
+
+#: templates/shop/pos.html:27
+msgid "X left"
+msgstr "X restant(s)"
+
+#: templates/shop/pos.html:28
+msgid "Checkout error"
+msgstr "Erreur lors du paiement"
+
+#: templates/shop/pos.html:29
+msgid "Network error starting checkout"
+msgstr "Erreur réseau lors du lancement du paiement"
+
+#: templates/shop/pos.html:30
+msgid "Error sending receipt"
+msgstr "Erreur lors de l'envoi du reçu"
+
+#: templates/shop/pos.html:31
+msgid "Network error sending receipt"
+msgstr "Erreur réseau lors de l'envoi du reçu"
+
+#: templates/shop/pos.html:48 templates/shop/product_detail.html:51
+#: templates/shop/product_list.html:61
+msgid "In Stock"
+msgstr "Disponible"
+
+#: templates/shop/pos.html:55
+msgid "Reset"
+msgstr "Réinitialiser"
+
+#: templates/shop/pos.html:68
+msgid "Search item, brand, glaze..."
+msgstr "Rechercher un article, une marque, un émail..."
+
+#: templates/shop/pos.html:105
+msgid "No matching products found."
+msgstr "Aucun produit correspondant trouvé."
+
+#: templates/shop/pos.html:116
+msgid "items selected"
+msgstr "article(s) sélectionné(s)"
+
+#: templates/shop/pos.html:141
+msgid "Review & Charge"
+msgstr "Vérifier et encaisser"
+
+#: templates/shop/pos.html:162
+msgid "None"
+msgstr "Aucune"
+
+#: templates/shop/pos.html:167
+msgid "Custom"
+msgstr "Personnalisée"
+
+#: templates/shop/pos.html:172
+msgid "Discount (CHF)"
+msgstr "Remise (CHF)"
+
+#: templates/shop/pos.html:185
+msgid "Or Final Total (CHF)"
+msgstr "Ou montant final (CHF)"
+
+#: templates/shop/pos.html:202
+msgid "Customer Receipt"
+msgstr "Reçu client"
+
+#: templates/shop/pos.html:210
+msgid "No Receipt"
+msgstr "Pas de reçu"
+
+#: templates/shop/pos.html:217
+msgid "Email Receipt"
+msgstr "Reçu par e-mail"
+
+#: templates/shop/pos.html:224 templates/shop/pos.html:381
+msgid "customer@example.com"
+msgstr "client@exemple.ch"
+
+#: templates/shop/pos.html:261
+msgid "Tap to Pay (Stripe App)"
+msgstr "Tap to Pay (App Stripe)"
+
+#: templates/shop/pos.html:269
+msgid "TWINT (QR Code)"
+msgstr "TWINT (Code QR)"
+
+#: templates/shop/pos.html:283
+msgid "Amount to Charge"
+msgstr "Montant à encaisser"
+
+#: templates/shop/pos.html:293
+msgid "Card Reader Ready"
+msgstr "Lecteur de carte prêt"
+
+#: templates/shop/pos.html:300
+msgid ""
+"Payment sent to the POS reader. Ask the customer to tap, insert, or swipe "
+"their card on the terminal."
+msgstr "Paiement envoyé au lecteur POS. Demandez au client de présenter, insérer ou glisser sa carte sur le terminal."
+
+#: templates/shop/pos.html:303
+msgid ""
+"Waiting for reader confirmation... Stock and receipt will update "
+"automatically."
+msgstr "En attente de la confirmation du lecteur... Le stock et le reçu seront mis à jour automatiquement."
+
+#: templates/shop/pos.html:311
+msgid "Tap to Pay Ready"
+msgstr "Tap to Pay prêt"
+
+#: templates/shop/pos.html:318
+msgid "Copy CHF Amount"
+msgstr "Copier le montant CHF"
+
+#: templates/shop/pos.html:322
+msgid "Open the Stripe Dashboard app on your phone."
+msgstr "Ouvrez l'application Stripe Dashboard sur votre téléphone."
+
+#: templates/shop/pos.html:323
+msgid "Tap '+' then 'Charge a card' -> 'Tap to Pay'."
+msgstr "Appuyez sur « + », puis « Encaisser une carte » -> « Tap to Pay »."
+
+#: templates/shop/pos.html:324
+msgid "Paste the copied amount and let the customer tap their card."
+msgstr "Collez le montant copié et laissez le client présenter sa carte."
+
+#: templates/shop/pos.html:327
+msgid ""
+"Waiting for Stripe confirmation... Stock and receipt will update "
+"automatically."
+msgstr "En attente de la confirmation Stripe... Le stock et le reçu seront mis à jour automatiquement."
+
+#: templates/shop/pos.html:334
+msgid "Ask the customer to scan with their phone to pay with TWINT:"
+msgstr "Demandez au client de scanner avec son téléphone pour payer avec TWINT :"
+
+#: templates/shop/pos.html:344
+msgid "Open Stripe TWINT QR Page"
+msgstr "Ouvrir la page QR TWINT Stripe"
+
+#: templates/shop/pos.html:353
+msgid "Cancel Payment"
+msgstr "Annuler le paiement"
+
+#: templates/shop/pos.html:363
+msgid "Payment Confirmed"
+msgstr "Paiement confirmé"
+
+#: templates/shop/pos.html:366
+msgid "Stock quantities have been updated."
+msgstr "Les quantités en stock ont été mises à jour."
+
+#: templates/shop/pos.html:375
+msgid "Send email receipt to customer:"
+msgstr "Envoyer le reçu par e-mail au client :"
+
+#: templates/shop/pos.html:389
+msgid "Send"
+msgstr "Envoyer"
+
+#: templates/shop/pos.html:399
+msgid "New Sale"
+msgstr "Nouvelle vente"
 
 #: templates/shop/privacy_policy.html:5
 msgid "How we handle and protect your personal information."
@@ -558,10 +913,6 @@ msgstr ""
 #: templates/shop/product_characteristics.html:15
 msgid "View Care Instructions"
 msgstr "Voir les instructions d'entretien"
-
-#: templates/shop/product_detail.html:51 templates/shop/product_list.html:61
-msgid "In Stock"
-msgstr "Disponible"
 
 #: templates/shop/product_detail.html:51
 msgid "available"
@@ -590,20 +941,18 @@ msgstr "Type"
 #: templates/shop/product_detail.html:108
 #: templates/shop/product_detail.html:114
 msgid "Thumbnail"
-msgstr ""
+msgstr "Miniature"
 
-#: templates/shop/product_detail.html:167
+#: templates/shop/product_detail.html:174
 msgid "Added to cart."
 msgstr "Ajouté au panier"
 
 #: templates/shop/product_list.html:5
 msgid ""
 "Curated collection of handcrafted Japanese ceramics, pottery, and tableware."
-msgstr ""
+msgstr "Collection sélectionnée de céramiques japonaises artisanales, poteries et arts de la table."
 
 #: templates/shop/product_list.html:24
-#, fuzzy
-#| msgid "Brands"
 msgctxt "filter"
 msgid "Brands"
 msgstr "Marques"
@@ -655,39 +1004,41 @@ msgstr "Suivant"
 
 #: templates/shop/return_policy.html:5
 msgid "Returns and exchanges for your Tetote purchases."
-msgstr ""
+msgstr "Retours et échanges pour vos achats chez Tetote."
 
 #: templates/shop/terms_conditions.html:5
-#, fuzzy
-#| msgid "Terms and Conditions"
 msgid "Terms and conditions for Tetote."
-msgstr "Termes et Conditions"
+msgstr "Conditions générales de Tetote."
 
-#: templates/shop/wip.html:4
-msgid "Shop Coming Soon"
-msgstr "Boutique en ligne bientôt disponible"
-
-#: templates/shop/wip.html:11
-msgid "We are currently building our web store, please come back later."
-msgstr ""
-"Nous préparons actuellement notre boutique en ligne, merci de revenir plus "
-"tard."
-
-#: tetote/settings.py:158
+#: tetote/settings.py:156
 msgid "English"
 msgstr "Anglais"
 
-#: tetote/settings.py:159
+#: tetote/settings.py:157
 msgid "German"
 msgstr "Allemand"
 
-#: tetote/settings.py:160
+#: tetote/settings.py:158
 msgid "French"
 msgstr "Français"
 
-#: tetote/settings.py:161
+#: tetote/settings.py:159
 msgid "Japanese"
 msgstr "Japonais"
+
+#~ msgid "Coming Soon"
+#~ msgstr "Bientôt disponible"
+
+#~ msgid "Deidei"
+#~ msgstr "Deidei"
+
+#~ msgid "Shop Coming Soon"
+#~ msgstr "Boutique en ligne bientôt disponible"
+
+#~ msgid "We are currently building our web store, please come back later."
+#~ msgstr ""
+#~ "Nous préparons actuellement notre boutique en ligne, merci de revenir "
+#~ "plus tard."
 
 #, fuzzy
 #~| msgid "Contact"
@@ -702,9 +1053,6 @@ msgstr "Japonais"
 
 #~ msgid "Content"
 #~ msgstr "Contenu"
-
-#~ msgid "Created At"
-#~ msgstr "Créé le"
 
 #~ msgid "Post"
 #~ msgstr "Article"

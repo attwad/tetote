@@ -1,5 +1,17 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { getCart, saveCart, updateCartUI, showToast, getNewURL, toggleMobileMenu, toggleSort } from './shop.js';
+import {
+    getCart,
+    saveCart,
+    updateCartUI,
+    showToast,
+    getNewURL,
+    toggleMobileMenu,
+    toggleDrawer,
+    toggleFilter,
+    toggleStock,
+    toggleSort,
+    initHeaderScroll,
+} from './shop.js';
 
 describe('Shop Logic Tests', () => {
     beforeEach(() => {
@@ -102,9 +114,103 @@ describe('Shop Logic Tests', () => {
             toggleSort(event, 'price_asc');
             expect(event.preventDefault).toHaveBeenCalledTimes(1);
         });
+
+        it('toggleSort should also support direct string value and clearing sort', () => {
+            const cleared = getNewURL(baseUrl + '?sort=price_asc', 'sort', null, '');
+            expect(cleared).not.toContain('sort=');
+            expect(() => toggleSort('price_desc')).not.toThrow();
+        });
+
+        it('toggleFilter and toggleStock should call preventDefault', () => {
+            const e1 = { preventDefault: vi.fn() };
+            toggleFilter(e1, 'brand', 'bizen');
+            expect(e1.preventDefault).toHaveBeenCalledTimes(1);
+
+            const e2 = { preventDefault: vi.fn() };
+            toggleStock(e2, 'in_stock');
+            expect(e2.preventDefault).toHaveBeenCalledTimes(1);
+        });
+    });
+
+    describe('Filter Drawer Logic', () => {
+        beforeEach(() => {
+            document.body.innerHTML += `
+                <div id="filter-overlay" class="hidden opacity-0"></div>
+                <aside id="filter-drawer"></aside>
+            `;
+        });
+
+        it('toggleDrawer opens and closes on mobile without page reload', () => {
+            Object.defineProperty(window, 'innerWidth', { value: 390, configurable: true });
+            const drawer = document.getElementById('filter-drawer');
+            const overlay = document.getElementById('filter-overlay');
+
+            toggleDrawer();
+            expect(drawer.classList.contains('open')).toBe(true);
+            expect(overlay.classList.contains('show')).toBe(true);
+            expect(document.body.classList.contains('overflow-hidden')).toBe(true);
+            vi.advanceTimersByTime(20);
+            expect(overlay.classList.contains('opacity-0')).toBe(false);
+
+            toggleDrawer();
+            expect(drawer.classList.contains('open')).toBe(false);
+            expect(overlay.classList.contains('opacity-0')).toBe(true);
+            overlay.dispatchEvent(new Event('transitionend'));
+            expect(overlay.classList.contains('hidden')).toBe(true);
+            expect(overlay.classList.contains('show')).toBe(false);
+            expect(document.body.classList.contains('overflow-hidden')).toBe(false);
+        });
+
+        it('toggleDrawer navigates on desktop', () => {
+            Object.defineProperty(window, 'innerWidth', { value: 1280, configurable: true });
+            expect(() => toggleDrawer()).not.toThrow();
+        });
+    });
+
+    describe('Header Scroll Logic', () => {
+        it('toggles scrolled and hidden-up classes based on scroll direction', () => {
+            document.body.innerHTML += `<header class="site-header"></header>`;
+            const header = document.querySelector('.site-header');
+            let currentY = 0;
+            Object.defineProperty(window, 'scrollY', {
+                get: () => currentY,
+                configurable: true,
+            });
+
+            initHeaderScroll();
+
+            // Scroll down past hideThreshold (300)
+            currentY = 350;
+            window.dispatchEvent(new Event('scroll'));
+            expect(header.classList.contains('scrolled')).toBe(true);
+            expect(header.classList.contains('hidden-up')).toBe(true);
+
+            // Scroll up past showThreshold (150)
+            currentY = 180;
+            window.dispatchEvent(new Event('scroll'));
+            expect(header.classList.contains('hidden-up')).toBe(false);
+
+            // Scroll back to top
+            currentY = 0;
+            window.dispatchEvent(new Event('scroll'));
+            expect(header.classList.contains('scrolled')).toBe(false);
+            expect(header.classList.contains('hidden-up')).toBe(false);
+        });
     });
 
     describe('showToast', () => {
+        it('should return early if toast container is missing', () => {
+            document.getElementById('toast-container').remove();
+            expect(showToast('No container')).toBeUndefined();
+        });
+
+        it('should remove toast when close button is clicked', () => {
+            const toast = showToast('Closable', 'error', 0);
+            expect(toast.classList.contains('error')).toBe(true);
+            toast.querySelector('.toast-close').click();
+            expect(document.querySelector('.toast')).toBeNull();
+        });
+
         it('should add a toast element to the container', () => {
             showToast('Test Message', 'info');
             const toast = document.querySelector('.toast');
@@ -113,15 +219,14 @@ describe('Shop Logic Tests', () => {
             expect(toast.classList.contains('info')).toBe(true);
         });
 
-        it('should remove the toast after the duration', () => {
-            showToast('Fade Out', 'info', 100);
+        it('should remove the toast after the duration and animationend', () => {
+            const toast = showToast('Fade Out', 'info', 100);
             expect(document.querySelector('.toast')).not.toBeNull();
 
             vi.advanceTimersByTime(200);
-            // In real world animationend triggers removal,
-            // in JSDOM we just verify the timeout logic
-            // Note: because we use animationend in the code,
-            // we'll manually check the timeout was called
+            expect(toast.classList.contains('animate-fade-out')).toBe(true);
+            toast.dispatchEvent(new Event('animationend'));
+            expect(document.querySelector('.toast')).toBeNull();
         });
     });
 
