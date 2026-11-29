@@ -36,6 +36,67 @@ class ProductModelTest(TestCase):
         public_field = Product._meta.get_field("public")
         self.assertIs(public_field.default, False)
 
+    def test_product_image_generates_webp_thumbnail_and_command(self):
+        from io import BytesIO, StringIO
+        import tempfile
+
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from django.core.management import call_command
+        from django.test import override_settings
+        from PIL import Image
+
+        from shop.models import ProductImage
+
+        # Empty gallery fallback
+        self.assertEqual(self.product.main_thumbnail, "")
+
+        # Create a 1200x900 PNG in memory
+        buf = BytesIO()
+        Image.new("RGB", (1200, 900), color=(74, 93, 78)).save(buf, format="PNG")
+        png_bytes = buf.getvalue()
+
+        with tempfile.TemporaryDirectory() as tmp_media:
+            with override_settings(MEDIA_ROOT=tmp_media):
+                img = ProductImage.objects.create(
+                    product=self.product,
+                    image_file=SimpleUploadedFile(
+                        "pottery.png", png_bytes, content_type="image/png"
+                    ),
+                    order=0,
+                )
+                self.assertTrue(bool(img.thumbnail_file))
+                self.assertTrue(img.thumbnail_file.name.endswith(".webp"))
+                self.assertEqual(img.thumbnail_url, img.thumbnail_file.url)
+                self.assertEqual(self.product.main_thumbnail, img.thumbnail_file.url)
+
+                with Image.open(img.thumbnail_file.path) as thumb:
+                    self.assertLessEqual(thumb.width, 640)
+                    self.assertLessEqual(thumb.height, 640)
+                    self.assertEqual(thumb.format, "WEBP")
+
+                # Missing image_file returns False safely
+                empty_img = ProductImage.objects.create(product=self.product, order=1)
+                self.assertFalse(empty_img.generate_thumbnail())
+                self.assertEqual(empty_img.thumbnail_url, "")
+
+                # Test generate_thumbnails command (including --force and skipped broken file)
+                broken_img = ProductImage.objects.create(
+                    product=self.product,
+                    image_file="product_images/nonexistent.jpg",
+                    order=2,
+                )
+                self.assertEqual(broken_img.thumbnail_url, broken_img.image_url)
+
+                out = StringIO()
+                call_command("generate_thumbnails", stdout=out)
+                self.assertIn("Thumbnails generated: 0, skipped: 1", out.getvalue())
+
+                out_force = StringIO()
+                call_command("generate_thumbnails", "--force", stdout=out_force)
+                self.assertIn(
+                    "Thumbnails generated: 1, skipped: 1", out_force.getvalue()
+                )
+
 
 class SoonInStockTests(TestCase):
     def setUp(self):

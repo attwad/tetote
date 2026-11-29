@@ -60,6 +60,22 @@ class BlogViewTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "English content")
 
+    def test_blog_detail_meta_description_strips_markdown(self):
+        BlogPost.objects.create(
+            title_en="Markdown Meta",
+            slug="markdown-meta",
+            content_en="## Heading\n\nSome **bold** text and [a link](https://example.com).",
+            date=timezone.now().date(),
+            is_draft=False,
+        )
+        translation.activate("en")
+        response = self.client.get("/blog/markdown-meta/")
+        self.assertEqual(response.status_code, 200)
+        html = response.content.decode()
+        self.assertIn('<meta name="description" content="Heading', html)
+        self.assertNotIn("## Heading", html)
+        self.assertNotIn("**bold**", html)
+
     def test_blog_detail_anonymous_draft(self):
         translation.activate("en")
         response = self.client.get("/blog/draft-post/")

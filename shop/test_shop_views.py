@@ -353,3 +353,77 @@ class ShopViewTests(TestCase):
         a1 = announcement(request)["active_announcement"]
         a2 = announcement(request)["active_announcement"]
         self.assertIs(a1, a2)
+
+    def test_product_list_pagination_preserves_multi_select_filters(self):
+        b2 = Brand.objects.create(name="Seto", slug="seto")
+        for i in range(25):
+            Product.objects.create(
+                stripe_product_id=f"prod_pg_{i}",
+                stripe_price_id=f"price_pg_{i}",
+                name=f"Paged Product {i}",
+                slug=f"paged-product-{i}",
+                price=1000 + i,
+                stock_quantity=1,
+                brand=self.brand if i % 2 == 0 else b2,
+                public=True,
+            )
+
+        url = (
+            reverse("shop:product_list")
+            + "?brand=bizen&brand=seto&sort=price_asc&expanded=true"
+        )
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.context["is_paginated"])
+        pagination_query = response.context["pagination_query"]
+        self.assertIn("brand=bizen", pagination_query)
+        self.assertIn("brand=seto", pagination_query)
+        self.assertIn("sort=price_asc", pagination_query)
+        self.assertIn("expanded=true", pagination_query)
+        from django.utils.html import escape
+
+        self.assertContains(response, f"?{escape(pagination_query)}&amp;page=2")
+
+    def test_product_list_no_n_plus_one_on_product_images(self):
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+
+        for i in range(5):
+            p = Product.objects.create(
+                stripe_product_id=f"prod_n1_{i}",
+                stripe_price_id=f"price_n1_{i}",
+                name=f"N1 Product {i}",
+                slug=f"n1-product-{i}",
+                price=1000,
+                stock_quantity=2,
+                brand=self.brand,
+                public=True,
+            )
+            ProductImage.objects.create(
+                product=p, image_file=f"product_images/n1_{i}_0.jpg", order=0
+            )
+            ProductImage.objects.create(
+                product=p, image_file=f"product_images/n1_{i}_1.jpg", order=1
+            )
+
+        url = reverse("shop:product_list")
+        with CaptureQueriesContext(connection) as queries:
+            response = self.client.get(url)
+        self.assertEqual(response.status_code, 200)
+
+        image_queries = [
+            q
+            for q in queries.captured_queries
+            if 'FROM "shop_productimage"' in q["sql"]
+        ]
+        self.assertEqual(
+            len(image_queries),
+            1,
+            f"Expected 1 prefetched ProductImage query, got {len(image_queries)}",
+        )
+
+    def test_product_detail_omits_unused_related_products_query(self):
+        url = reverse("shop:product_detail", kwargs={"product_slug": self.product.slug})
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 200)
+        self.assertNotIn("related_products", response.context)

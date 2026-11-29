@@ -481,5 +481,35 @@ describe('POS Logic & UI Tests', () => {
             expect(drawer.classList.contains('hidden')).toBe(false);
             expect(document.activeElement.tagName).not.toBe('INPUT');
         });
+
+        it('ignores duplicate checkout taps while a sale request is already in flight', async () => {
+            initPosApp();
+            document.querySelectorAll('.pos-product-card')[0].click();
+
+            let resolveFetch;
+            global.fetch.mockReturnValueOnce(
+                new Promise(resolve => {
+                    resolveFetch = resolve;
+                })
+            );
+
+            const tapBtn = document.getElementById('pos-btn-tap-to-pay');
+            const twintBtn = document.getElementById('pos-btn-twint');
+            tapBtn.click();
+            tapBtn.click();
+            twintBtn.click();
+
+            expect(global.fetch).toHaveBeenCalledTimes(1);
+            expect(tapBtn.disabled).toBe(true);
+            expect(twintBtn.disabled).toBe(true);
+
+            resolveFetch({
+                ok: false,
+                json: async () => ({ error: 'Busy' }),
+            });
+            await new Promise(r => setTimeout(r, 20));
+            expect(tapBtn.disabled).toBe(false);
+            expect(twintBtn.disabled).toBe(false);
+        });
     });
 });

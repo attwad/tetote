@@ -21,7 +21,7 @@
                             <li class="splide__slide">
                                 <a href="{{ product.main_photo }}"
                                    target="_blank">
-                                    <img data-splide-lazy="{{ product.main_photo }}?w=1280" alt="{{ product.name }}" class="product-gallery-img">
+                                    <img data-splide-lazy="{{ product.main_photo }}" alt="{{ product.name }}" class="product-gallery-img">
                                 </a>
                             </li>
                         {% endif %}
@@ -30,7 +30,7 @@
                             <li class="splide__slide">
                                 <a href="{{ image.image_url }}"
                                    target="_blank">
-                                    <img data-splide-lazy="{{ image.image_url }}?w=1280" alt="{{ product.name }}" class="product-gallery-img">
+                                    <img data-splide-lazy="{{ image.image_url }}" alt="{{ product.name }}" class="product-gallery-img">
                                 </a>
                             </li>
                             {% endif %}
@@ -105,13 +105,13 @@
                     <ul class="splide__list thumbnails">
                         {% if product.main_photo %}
                             <li class="splide__slide thumbnail">
-                                <img src="{{ product.main_photo }}?w=160" alt="{% translate 'Thumbnail' %}">
+                                <img src="{{ product.main_thumbnail }}" alt="{% translate 'Thumbnail' %}" loading="lazy" decoding="async">
                             </li>
                         {% endif %}
                         {% for image in product.images.all %}
                             {% if image.image_url != product.main_photo %}
                                 <li class="splide__slide thumbnail">
-                                    <img src="{{ image.image_url }}?w=160" alt="{% translate 'Thumbnail' %}">
+                                    <img src="{{ image.thumbnail_url }}" alt="{% translate 'Thumbnail' %}" loading="lazy" decoding="async">
                                 </li>
                             {% endif %}
                         {% endfor %}
@@ -150,19 +150,26 @@
 
     // Bridge for inline onclicks (keeping translations in template)
     window.addToCart = function(priceId, qty, maxStock) {
+        const parsedQty = parseInt(qty, 10);
+        if (!Number.isInteger(parsedQty) || parsedQty < 1) {
+            const qtyInput = document.getElementById('qty');
+            if (qtyInput) qtyInput.value = '1';
+            return;
+        }
+
         let cart = getCart();
         const existing = cart.find(item => item.price_id === priceId);
         let currentQty = existing ? existing.qty : 0;
 
-        if (currentQty + qty > maxStock) {
+        if (currentQty + parsedQty > maxStock) {
             const message = "{% translate 'Only X items are available in stock. If you need more, please contact us!' %}".replace('X', maxStock);
             showToast(message, 'error');
             return;
         } else {
             if (existing) {
-                existing.qty += qty;
+                existing.qty += parsedQty;
             } else {
-                cart.push({ price_id: priceId, qty: qty });
+                cart.push({ price_id: priceId, qty: parsedQty });
             }
             showToast("{% translate 'Added to cart.' %}", 'info');
         }

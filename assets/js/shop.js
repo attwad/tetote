@@ -32,11 +32,31 @@ export function showToast(message, type = 'info', duration = 3000) {
 }
 
 export function getCart() {
-    return JSON.parse(localStorage.getItem('cart') || '[]');
+    try {
+        const raw = localStorage.getItem('cart');
+        if (!raw) return [];
+        const parsed = JSON.parse(raw);
+        if (!Array.isArray(parsed)) return [];
+        return parsed.filter(
+            item =>
+                item &&
+                typeof item === 'object' &&
+                typeof item.price_id === 'string' &&
+                item.price_id.length > 0 &&
+                Number.isInteger(Number(item.qty)) &&
+                Number(item.qty) > 0
+        );
+    } catch {
+        return [];
+    }
 }
 
 export function saveCart(cart) {
-    localStorage.setItem('cart', JSON.stringify(cart));
+    try {
+        localStorage.setItem('cart', JSON.stringify(cart));
+    } catch {
+        // Ignore storage errors (e.g. private browsing / quota exceeded)
+    }
     updateCartUI();
 }
 
@@ -193,7 +213,14 @@ export function toggleStock(event, value) {
     window.location.href = getNewURL(window.location.href, 'stock', null, value, isExpanded);
 }
 
-export function toggleSort(value) {
+export function toggleSort(eventOrValue, maybeValue) {
+    let value;
+    if (eventOrValue && typeof eventOrValue === 'object' && typeof eventOrValue.preventDefault === 'function') {
+        eventOrValue.preventDefault();
+        value = maybeValue;
+    } else {
+        value = eventOrValue;
+    }
     const drawer = document.getElementById('filter-drawer');
     const isExpanded = drawer && drawer.classList.contains('open');
     window.location.href = getNewURL(window.location.href, 'sort', null, value, isExpanded);

@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { getCart, saveCart, updateCartUI, showToast, getNewURL, toggleMobileMenu } from './shop.js';
+import { getCart, saveCart, updateCartUI, showToast, getNewURL, toggleMobileMenu, toggleSort } from './shop.js';
 
 describe('Shop Logic Tests', () => {
     beforeEach(() => {
@@ -96,6 +96,12 @@ describe('Shop Logic Tests', () => {
             expect(result).toContain('expanded=true');
             expect(result).toContain('sort=price_asc');
         });
+
+        it('toggleSort should call preventDefault when passed an event', () => {
+            const event = { preventDefault: vi.fn() };
+            toggleSort(event, 'price_asc');
+            expect(event.preventDefault).toHaveBeenCalledTimes(1);
+        });
     });
 
     describe('showToast', () => {
@@ -157,6 +163,31 @@ describe('Shop Logic Tests', () => {
             expect(localStorage.getItem('cart')).toBe('[]');
             expect(document.getElementById('cart-count').textContent).toBe('');
             expect(document.getElementById('cart-count-mobile').textContent).toBe('');
+        });
+
+        it('getCart should safely handle corrupted JSON and invalid items', () => {
+            localStorage.setItem('cart', '{not valid json');
+            expect(getCart()).toEqual([]);
+
+            localStorage.setItem('cart', JSON.stringify({ not: 'an array' }));
+            expect(getCart()).toEqual([]);
+
+            localStorage.setItem('cart', JSON.stringify([
+                { price_id: 'valid', qty: 2 },
+                { price_id: 'zero', qty: 0 },
+                { price_id: 'neg', qty: -3 },
+                { price_id: 'nan', qty: null },
+                null,
+            ]));
+            expect(getCart()).toEqual([{ price_id: 'valid', qty: 2 }]);
+        });
+
+        it('saveCart should not throw if localStorage.setItem throws', () => {
+            const spy = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+                throw new Error('QuotaExceededError');
+            });
+            expect(() => saveCart([{ price_id: 'p1', qty: 1 }])).not.toThrow();
+            spy.mockRestore();
         });
     });
 

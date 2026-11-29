@@ -104,13 +104,13 @@
 
                 <div class="flex flex-wrap items-center lg:justify-end gap-x-4 gap-y-2 text-[0.9rem] text-brand-muted flex-grow">
                     <span class="text-brand-muted font-semibold tracking-wider text-[0.95rem]">{% translate "Sort by" %}</span>
-                    <a href="#" class="filter-item {% if not request.GET.sort %}active{% endif %}" onclick="toggleSort('')">
+                    <a href="#" class="filter-item {% if not request.GET.sort %}active{% endif %}" onclick="toggleSort(event, '')">
                         {% translate "New in Shop" %}
                     </a>
-                    <a href="#" class="filter-item {% if request.GET.sort == 'price_asc' %}active{% endif %}" onclick="toggleSort('price_asc')">
+                    <a href="#" class="filter-item {% if request.GET.sort == 'price_asc' %}active{% endif %}" onclick="toggleSort(event, 'price_asc')">
                         {% translate "Lowest Price" %}
                     </a>
-                    <a href="#" class="filter-item {% if request.GET.sort == 'price_desc' %}active{% endif %}" onclick="toggleSort('price_desc')">
+                    <a href="#" class="filter-item {% if request.GET.sort == 'price_desc' %}active{% endif %}" onclick="toggleSort(event, 'price_desc')">
                         {% translate "Highest Price" %}
                     </a>
                 </div>
@@ -123,11 +123,11 @@
                     {% with secondary_image=product.images.all.1 %}
                     <div class="product-card-image-wrapper {% if secondary_image %}has-secondary-image{% endif %}">
                         {% if product.main_photo %}
-                            <img src="{{ product.main_photo }}?w=640" alt="{{ product.name }}" class="product-image-primary">
+                            <img src="{{ product.main_thumbnail }}" alt="{{ product.name }}" class="product-image-primary" loading="lazy" decoding="async">
                         {% endif %}
 
                         {% if secondary_image %}
-                            <img src="{{ secondary_image.image_url }}?w=640" alt="{{ product.name }}" class="product-image-secondary">
+                            <img src="{{ secondary_image.thumbnail_url }}" alt="{{ product.name }}" class="product-image-secondary" loading="lazy" decoding="async">
                         {% endif %}
 
                         {% if not product.is_in_stock %}
@@ -159,21 +159,23 @@
                 {% translate "No products found." %}
             </div>
         {% endfor %}
-    </div>
+            </div>
 
     {% if is_paginated %}
         <div class="flex justify-center mt-12 gap-8 text-[0.9rem]">
             {% if page_obj.has_previous %}
-                <a href="?{% if request.GET.brand %}brand={{ request.GET.brand }}&{% endif %}{% if request.GET.glaze %}glaze={{ request.GET.glaze }}&{% endif %}{% if request.GET.type %}type={{ request.GET.type }}&{% endif %}{% if request.GET.stock %}stock={{ request.GET.stock }}&{% endif %}{% if request.GET.sort %}sort={{ request.GET.sort }}&{% endif %}{% if is_expanded %}expanded=true&{% endif %}page={{ page_obj.previous_page_number }}" class="underline">{% translate "Previous" %}</a>
+                <a href="?{% if pagination_query %}{{ pagination_query }}&amp;{% endif %}page={{ page_obj.previous_page_number }}" class="underline">{% translate "Previous" %}</a>
             {% endif %}
 
             <span>{% blocktranslate with current=page_obj.number total=page_obj.paginator.num_pages %}Page {{ current }} of {{ total }}{% endblocktranslate %}</span>
 
             {% if page_obj.has_next %}
-                <a href="?{% if request.GET.brand %}brand={{ request.GET.brand }}&{% endif %}{% if request.GET.glaze %}glaze={{ request.GET.glaze }}&{% endif %}{% if request.GET.type %}type={{ request.GET.type }}&{% endif %}{% if request.GET.stock %}stock={{ request.GET.stock }}&{% endif %}{% if request.GET.sort %}sort={{ request.GET.sort }}&{% endif %}{% if is_expanded %}expanded=true&{% endif %}page={{ page_obj.next_page_number }}" class="underline">{% translate "Next" %}</a>
+                <a href="?{% if pagination_query %}{{ pagination_query }}&amp;{% endif %}page={{ page_obj.next_page_number }}" class="underline">{% translate "Next" %}</a>
             {% endif %}
         </div>
     {% endif %}
+        </div>
+    </div>
 
     <input type="hidden" id="is-expanded" value="{% if is_expanded %}true{% else %}false{% endif %}">
 {% endblock %}

@@ -92,17 +92,13 @@ class ProductDetailView(DetailView):
     slug_url_kwarg = "product_slug"
 
     def get_queryset(self) -> QuerySet[Product]:
-        return super().get_queryset().filter(public=True, pos_only=False)
-
-    def get_context_data(self, **kwargs: Any) -> Dict[str, Any]:
-        context: Dict[str, Any] = super().get_context_data(**kwargs)
-        # Recommendation Logic: Other products from the same Brand
-        context["related_products"] = (
-            Product.objects.filter(brand=self.object.brand, public=True, pos_only=False)
-            .exclude(id=self.object.id)
-            .distinct()[:4]
+        return (
+            super()
+            .get_queryset()
+            .filter(public=True, pos_only=False)
+            .prefetch_related("images")
+            .select_related("brand", "glaze", "product_type")
         )
-        return context
 
 
 class AboutUsView(TemplateView):
@@ -157,7 +153,7 @@ class ProductInfoView(View):
         price_ids = request.GET.getlist("price_ids[]")
         products = Product.objects.filter(
             stripe_price_id__in=price_ids, public=True, pos_only=False
-        )
+        ).prefetch_related("images")
         data = []
         for p in products:
             data.append(
@@ -165,7 +161,7 @@ class ProductInfoView(View):
                     "price_id": p.stripe_price_id,
                     "name": p.name,
                     "price": p.price_in_chf,
-                    "image": p.main_photo,
+                    "image": p.main_thumbnail,
                     "stock": p.stock_quantity,
                     "url": reverse(
                         "shop:product_detail", kwargs={"product_slug": p.slug}
@@ -279,6 +275,11 @@ class ProductListView(ListView):
             + len(context["active_types"])
             + has_stock
         )
+
+        # Preserve all multi-select filter parameters across pagination links
+        pagination_params = self.request.GET.copy()
+        pagination_params.pop("page", None)
+        context["pagination_query"] = pagination_params.urlencode()
 
         return context
 
@@ -416,7 +417,7 @@ class PosView(UserPassesTestMixin, TemplateView):
                     "price_chf": p.price_in_chf,
                     "stock": p.stock_quantity,
                     "pos_only": p.pos_only,
-                    "image": p.main_photo,
+                    "image": p.main_thumbnail,
                     "brand_name": p.brand.name if p.brand else "",
                     "brand_slug": p.brand.slug if p.brand else "",
                     "type_name": p.product_type.name if p.product_type else "",

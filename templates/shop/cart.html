@@ -94,14 +94,36 @@
         const params = new URLSearchParams();
         priceIds.forEach(id => params.append('price_ids[]', id));
 
-        const response = await fetch(`{% url 'shop:product_info' %}?${params.toString()}`);
-        const data = await response.json();
-        const productInfo = data.products;
+        let productInfo = [];
+        try {
+            const response = await fetch(`{% url 'shop:product_info' %}?${params.toString()}`);
+            if (!response.ok) {
+                throw new Error('Failed to load cart');
+            }
+            const data = await response.json();
+            productInfo = data.products || [];
+        } catch {
+            showToast("{% translate 'Unable to load cart details. Please try again.' %}", 'error');
+            return;
+        }
+
+        // Prune stale/unpublished items that are no longer available
+        const validCart = cart.filter(item => productInfo.some(p => p.price_id === item.price_id));
+        if (validCart.length !== cart.length) {
+            saveCart(validCart);
+        }
+
+        if (validCart.length === 0) {
+            cartDiv.classList.add('hidden');
+            emptyDiv.classList.remove('hidden');
+            updateCartUI();
+            return;
+        }
 
         let total = 0;
         container.innerHTML = '';
 
-        cart.forEach(item => {
+        validCart.forEach(item => {
             const info = productInfo.find(p => p.price_id === item.price_id);
             if (!info) return;
 
@@ -148,7 +170,11 @@
         let cart = getCart();
         const item = cart.find(i => i.price_id === priceId);
         if (item) {
-            newQty = parseInt(newQty);
+            newQty = parseInt(newQty, 10);
+            if (!Number.isInteger(newQty) || newQty < 1) {
+                loadCart(); // Restore original valid value
+                return;
+            }
             if (newQty > maxStock) {
                 const message = "{% translate 'Only X items are available in stock. If you need more, please contact us!' %}".replace('X', maxStock);
                 showToast(message, 'error');
@@ -177,22 +203,35 @@
 
     const checkoutBtn = document.getElementById('checkout-btn');
     if (checkoutBtn) {
+        let isCheckingOut = false;
         checkoutBtn.onclick = async function() {
+            if (isCheckingOut) return;
             const cart = getCart();
-            const response = await fetch("{% url 'shop:create_checkout_session' %}", {
-                method: "POST",
-                headers: {
-                    "Content-Type": "application/json",
-                    "X-CSRFToken": "{{ csrf_token }}"
-                },
-                body: JSON.stringify({ items: cart })
-            });
+            if (cart.length === 0) return;
 
-            const session = await response.json();
-            if (session.url) {
-                window.location.href = session.url;
-            } else {
-                showToast(session.error, 'error');
+            isCheckingOut = true;
+            checkoutBtn.disabled = true;
+            try {
+                const response = await fetch("{% url 'shop:create_checkout_session' %}", {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json",
+                        "X-CSRFToken": "{{ csrf_token }}"
+                    },
+                    body: JSON.stringify({ items: cart })
+                });
+
+                const session = await response.json();
+                if (response.ok && session.url) {
+                    window.location.href = session.url;
+                    return;
+                }
+                showToast(session.error || "{% translate 'An error occurred while creating the checkout session' %}", 'error');
+            } catch {
+                showToast("{% translate 'An error occurred while creating the checkout session' %}", 'error');
+            } finally {
+                isCheckingOut = false;
+                checkoutBtn.disabled = false;
             }
         };
     }

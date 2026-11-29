@@ -5,9 +5,15 @@
 {% block meta_description %}{% blocktranslate with brand_name=brand.name %}Handcrafted Japanese ceramics and pottery by {{ brand_name }}.{% endblocktranslate %}{% endblock %}
 
 {% block hero %}
+{% if brand.hero_image %}
 <section class="w-full h-[500px] overflow-hidden mb-12">
-    <img src="{% static 'images/deidei.jpg' %}" alt="{% translate 'Deidei' %}" class="w-full h-full object-cover">
+    <img src="{{ brand.hero_image.url }}" alt="{{ brand.name }}" class="w-full h-full object-cover">
 </section>
+{% elif brand.slug == "deidei" %}
+<section class="w-full h-[500px] overflow-hidden mb-12">
+    <img src="{% static 'images/deidei.jpg' %}" alt="{{ brand.name }}" class="w-full h-full object-cover">
+</section>
+{% endif %}
 {% endblock %}
 
 {% block content %}

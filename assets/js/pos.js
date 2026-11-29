@@ -173,6 +173,7 @@ export function initPosApp() {
     let customerEmail = '';
     let activeSaleId = null;
     let pollInterval = null;
+    let isStartingCheckout = false;
 
     const searchInput = document.getElementById('pos-search-input');
     const inStockToggle = document.getElementById('pos-in-stock-toggle');
@@ -560,8 +561,15 @@ export function initPosApp() {
     }
 
     async function startCheckout(paymentMethod) {
+        if (isStartingCheckout) return;
         const totals = calculateTotals(products, basket, discountConfig);
         if (totals.itemCount === 0) return;
+
+        isStartingCheckout = true;
+        const paymentButtons = [terminalBtn, tapToPayBtn, twintBtn].filter(Boolean);
+        paymentButtons.forEach(btn => {
+            btn.disabled = true;
+        });
 
         const itemsPayload = Object.entries(basket).map(([idStr, qty]) => ({
             product_id: parseInt(idStr, 10),
@@ -633,6 +641,11 @@ export function initPosApp() {
             pollInterval = setInterval(checkSaleStatus, 2000);
         } catch {
             showToast('Network error starting checkout', 'error');
+        } finally {
+            isStartingCheckout = false;
+            paymentButtons.forEach(btn => {
+                btn.disabled = false;
+            });
         }
     }
 
