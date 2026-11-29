@@ -3,7 +3,7 @@ from unittest.mock import patch
 
 from django.contrib.admin.sites import AdminSite
 from django.contrib.auth.models import User
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from integrations.views import (
@@ -19,6 +19,7 @@ from shop.admin import PosSaleAdmin, PosSaleItemInline
 from shop.models import Brand, Glaze, PosSale, PosSaleItem, Product, ProductType
 
 
+@override_settings(STRIPE_WEBHOOK_SECRET="whsec_test_dummy")
 class PosTest(TestCase):
     def setUp(self):
         self.staff_user = User.objects.create_user(

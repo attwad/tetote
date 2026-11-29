@@ -5,7 +5,7 @@ import requests
 import stripe
 from django.core.management import call_command
 from django.db import connection
-from django.test import TestCase, TransactionTestCase
+from django.test import TestCase, TransactionTestCase, override_settings
 from django.urls import reverse
 
 from integrations.models import ProcessedCheckoutSession
@@ -29,6 +29,7 @@ class MockObject(dict):
         return self
 
 
+@override_settings(STRIPE_WEBHOOK_SECRET="whsec_test_dummy")
 @patch("integrations.views.requests.get")
 class StripeIntegrationTest(TestCase):
     @patch("stripe.Price.list")
