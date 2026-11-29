@@ -123,11 +123,11 @@
                     {% with secondary_image=product.images.all.1 %}
                     <div class="product-card-image-wrapper {% if secondary_image %}has-secondary-image{% endif %}">
                         {% if product.main_photo %}
-                            <img src="{{ product.main_thumbnail }}" alt="{{ product.name }}" class="product-image-primary" loading="lazy" decoding="async">
+                            <img src="{{ product.main_photo }}?w=640" alt="{{ product.name }}" class="product-image-primary" loading="lazy" decoding="async">
                         {% endif %}
 
                         {% if secondary_image %}
-                            <img src="{{ secondary_image.thumbnail_url }}" alt="{{ product.name }}" class="product-image-secondary" loading="lazy" decoding="async">
+                            <img src="{{ secondary_image.image_url }}?w=640" alt="{{ product.name }}" class="product-image-secondary" loading="lazy" decoding="async">
                         {% endif %}
 
                         {% if not product.is_in_stock %}

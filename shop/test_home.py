@@ -53,7 +53,7 @@ class HomeViewTests(TestCase):
         self.assertContains(response, 'class="markdown-content"')
         self.assertNotContains(response, "prose-brand")
         self.assertNotContains(response, "cdn.jsdelivr.net")
-        self.assertNotContains(response, "?w=1440")
+        self.assertContains(response, "?w=1440")
 
     def test_home_page_staff_visibility(self):
         self.client.login(username="staff", password="password")

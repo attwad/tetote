@@ -161,7 +161,7 @@ class ProductInfoView(View):
                     "price_id": p.stripe_price_id,
                     "name": p.name,
                     "price": p.price_in_chf,
-                    "image": p.main_thumbnail,
+                    "image": p.main_photo,
                     "stock": p.stock_quantity,
                     "url": reverse(
                         "shop:product_detail", kwargs={"product_slug": p.slug}
@@ -417,7 +417,7 @@ class PosView(UserPassesTestMixin, TemplateView):
                     "price_chf": p.price_in_chf,
                     "stock": p.stock_quantity,
                     "pos_only": p.pos_only,
-                    "image": p.main_thumbnail,
+                    "image": p.main_photo,
                     "brand_name": p.brand.name if p.brand else "",
                     "brand_slug": p.brand.slug if p.brand else "",
                     "type_name": p.product_type.name if p.product_type else "",

@@ -167,7 +167,6 @@ class ProductAdmin(SortableAdminBase, TabbedTranslationAdmin, MarkdownxModelAdmi
                 for f in formset.forms:
                     if f.instance.pk and "image_file" in f.changed_data:
                         f.instance.url = ""
-                        f.instance.thumbnail_file = None
                         f.instance.save()
 
         # 2. Sync images with Stripe

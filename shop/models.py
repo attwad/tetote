@@ -1,16 +1,8 @@
-from io import BytesIO
-import logging
-import os
-
-from django.core.files.base import ContentFile
 from django.db import models
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import get_language, gettext_lazy as _
 from markdownx.models import MarkdownxField
-from PIL import Image, ImageOps
-
-logger = logging.getLogger(__name__)
 
 
 class Brand(models.Model):
@@ -144,17 +136,6 @@ class Product(models.Model):
         return ""
 
     @property
-    def main_thumbnail(self) -> str:
-        """
-        Returns the resized thumbnail URL of the first image in the gallery,
-        falling back to main_photo when no thumbnail has been generated yet.
-        """
-        images = list(self.images.all())
-        if images:
-            return images[0].thumbnail_url
-        return ""
-
-    @property
     def price_in_chf(self) -> float:
         return self.price / 100.0
 
@@ -174,13 +155,6 @@ class ProductImage(models.Model):
     image_file = models.ImageField(
         _("Image File"), upload_to="product_images/", blank=True, null=True
     )
-    thumbnail_file = models.ImageField(
-        _("Thumbnail File"),
-        upload_to="product_images/thumbs/",
-        blank=True,
-        null=True,
-        editable=False,
-    )
     order = models.PositiveIntegerField(_("Order"), default=0)
 
     class Meta:
@@ -199,56 +173,6 @@ class ProductImage(models.Model):
         if self.image_file:
             return self.image_file.url
         return ""
-
-    @property
-    def thumbnail_url(self) -> str:
-        """
-        Returns the resized WebP thumbnail URL, falling back to the full-size local image.
-        """
-        if self.thumbnail_file:
-            return self.thumbnail_file.url
-        return self.image_url
-
-    def generate_thumbnail(self, max_size: tuple[int, int] = (640, 640)) -> bool:
-        """
-        Generates a resized WebP thumbnail from image_file and stores it in thumbnail_file.
-        Returns True if a thumbnail was generated and saved.
-        """
-        if not self.image_file:
-            return False
-
-        try:
-            with self.image_file.open("rb") as f:
-                img = Image.open(f)
-                img = ImageOps.exif_transpose(img)
-                if img.mode not in ("RGB", "RGBA"):
-                    img = img.convert("RGB")
-                img.thumbnail(max_size, Image.Resampling.LANCZOS)
-
-                buffer = BytesIO()
-                img.save(buffer, format="WEBP", quality=82, method=4)
-                buffer.seek(0)
-        except Exception as e:
-            logger.debug(
-                f"Skipping thumbnail generation for ProductImage #{self.pk}: {e}"
-            )
-            return False
-
-        stem = os.path.splitext(os.path.basename(self.image_file.name))[0]
-        thumb_name = f"{stem}_thumb.webp"
-        self.thumbnail_file.save(thumb_name, ContentFile(buffer.getvalue()), save=False)
-        super().save(update_fields=["thumbnail_file"])
-        return True
-
-    def save(self, *args, **kwargs):
-        update_fields = kwargs.get("update_fields")
-        super().save(*args, **kwargs)
-        if (
-            self.image_file
-            and not self.thumbnail_file
-            and (update_fields is None or "image_file" in update_fields)
-        ):
-            self.generate_thumbnail()
 
 
 class StoreAnnouncement(models.Model):

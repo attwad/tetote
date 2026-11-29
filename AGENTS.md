@@ -7,6 +7,7 @@ Welcome to Tetote. This document provides critical procedural and architectural 
 - **Surgical Syncing:** When handling Stripe webhooks or sync commands (see `integrations/views.py`), **NEVER** overwrite the `name` (translatable), `description`, or `stock_quantity` fields if the product already exists. Only look at fields that are part of the message sent in the webhook and update those fields only.
 - **Vanilla First:** Do not introduce frontend frameworks (React, Vue, etc.). Use Vanilla JS (ES Modules) and Tailwind for CSS. Use **npm run build** to bundle assets.
 - **Frontend Build:** When adding new Tailwind classes to templates, or modifying styles and scripts in the `assets/` directory, you **MUST** run `npm run build` to update the static assets.
+- **Image Resizing (`?w=`):** In production, Nginx handles dynamic resizing of `/media/` images via `?w=...` query parameters (e.g., `?w=160`, `?w=640`, `?w=1280`, `?w=1440`). Keep these query parameters intact in templates and do not replace them with Django-side thumbnailing.
 
 ## 🎨 Design System
 - **Palette:**
