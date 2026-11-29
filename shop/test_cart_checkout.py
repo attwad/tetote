@@ -33,7 +33,19 @@ class CartViewTests(TestCase):
         self.assertTemplateUsed(response, "shop/checkout_success.html")
 
     def test_product_info_api(self):
-        url = reverse("shop:product_info") + "?price_ids[]=price_cart"
+        Product.objects.create(
+            stripe_product_id="prod_private_cart",
+            stripe_price_id="price_private_cart",
+            name="Private Cart Product",
+            slug="private-cart-product",
+            price=2000,
+            stock_quantity=5,
+            public=False,
+        )
+        url = (
+            reverse("shop:product_info")
+            + "?price_ids[]=price_cart&price_ids[]=price_private_cart"
+        )
         response = self.client.get(url)
         self.assertEqual(response.status_code, 200)
         data = response.json()["products"]
@@ -135,3 +147,20 @@ class CheckoutViewTests(TestCase):
             )
             self.assertEqual(response.status_code, 400)
             self.assertIn("Only 10 left", response.json()["error"])
+
+    def test_create_checkout_session_rejects_private_product(self):
+        Product.objects.create(
+            stripe_product_id="prod_private_checkout",
+            stripe_price_id="price_private_checkout",
+            name="Private Checkout Product",
+            slug="private-checkout-product",
+            price=1000,
+            stock_quantity=10,
+            public=False,
+        )
+        url = reverse("shop:create_checkout_session")
+        data = {"items": [{"price_id": "price_private_checkout", "qty": 1}]}
+        response = self.client.post(
+            url, data=json.dumps(data), content_type="application/json"
+        )
+        self.assertEqual(response.status_code, 400)

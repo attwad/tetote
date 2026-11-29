@@ -1,4 +1,3 @@
-from django.conf import settings
 from django.db import models
 from django.urls import reverse
 from django.utils import timezone
@@ -71,7 +70,7 @@ class Product(models.Model):
     price = models.PositiveIntegerField(_("Price (CHF cents)"))
     stock_quantity = models.IntegerField(_("Stock Quantity"), default=0)
     soon_in_stock = models.BooleanField(_("Soon in stock"), default=False)
-    public = models.BooleanField(_("Public"), default=settings.DEBUG)
+    public = models.BooleanField(_("Public"), default=False)
     pos_only = models.BooleanField(
         _("POS Only"),
         default=False,

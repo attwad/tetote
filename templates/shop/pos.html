@@ -397,7 +397,7 @@
 
     <div id="toast-container" class="toast-container"></div>
 
-    <script id="pos-products-data" type="application/json">{{ pos_products_json|safe }}</script>
+    {{ pos_products|json_script:"pos-products-data" }}
     <script type="module" src="{% static 'js/bundles/pos.js' %}"></script>
 </body>
 </html>

@@ -32,6 +32,10 @@ class ProductModelTest(TestCase):
         self.product.save()
         self.assertFalse(self.product.is_in_stock)
 
+    def test_public_field_defaults_to_static_false(self):
+        public_field = Product._meta.get_field("public")
+        self.assertIs(public_field.default, False)
+
 
 class SoonInStockTests(TestCase):
     def setUp(self):

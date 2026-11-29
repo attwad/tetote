@@ -92,3 +92,63 @@ class ContentTagsTest(TestCase):
         self.assertIn("<ul>", result)
         self.assertIn("<li>Item 1</li>", result)
         self.assertIn("<strong>Bold</strong>", result)
+
+
+class MarkdownAndSecurityTests(TestCase):
+    def test_markdownify_sanitizes_xss_and_handles_empty(self):
+        from shop.templatetags.markdown_extras import markdownify
+
+        self.assertEqual(markdownify(None), "")
+        self.assertEqual(markdownify(""), "")
+
+        dirty = (
+            "# Title\n\n"
+            "<script>alert('xss')</script>"
+            '<img src="/media/pic.jpg" onerror="alert(1)">'
+            "[bad](javascript:alert(1)) "
+            "[good](https://example.com)"
+        )
+        cleaned = str(markdownify(dirty))
+        self.assertIn("<h1>Title</h1>", cleaned)
+        self.assertIn('src="/media/pic.jpg"', cleaned)
+        self.assertIn('href="https://example.com"', cleaned)
+        self.assertNotIn("<script", cleaned)
+        self.assertNotIn("onerror", cleaned)
+        self.assertNotIn("javascript:", cleaned)
+
+    def test_markdownx_endpoints_require_staff(self):
+        from django.conf import settings
+        from django.contrib.auth.models import User
+        from django.urls import reverse
+
+        upload_url = reverse("markdownx_upload")
+        markdownify_url = reverse("markdownx_markdownify")
+
+        # SVG must not be allowed and max size must be bounded
+        self.assertNotIn("image/svg+xml", settings.MARKDOWNX_UPLOAD_CONTENT_TYPES)
+        self.assertLessEqual(settings.MARKDOWNX_UPLOAD_MAX_SIZE, 5 * 1024 * 1024)
+
+        # Anonymous users are redirected to admin login
+        self.assertEqual(self.client.post(upload_url).status_code, 302)
+        self.assertEqual(
+            self.client.post(markdownify_url, {"content": "**hi**"}).status_code, 302
+        )
+
+        # Non-staff authenticated users are redirected to admin login
+        normal_user = User.objects.create_user(
+            username="normal_md", password="password", is_staff=False
+        )
+        self.client.force_login(normal_user)
+        self.assertEqual(self.client.post(upload_url).status_code, 302)
+        self.assertEqual(
+            self.client.post(markdownify_url, {"content": "**hi**"}).status_code, 302
+        )
+
+        # Staff users can access markdownx_markdownify
+        staff_user = User.objects.create_user(
+            username="staff_md", password="password", is_staff=True
+        )
+        self.client.force_login(staff_user)
+        resp = self.client.post(markdownify_url, {"content": "**hello**"})
+        self.assertEqual(resp.status_code, 200)
+        self.assertIn("<strong>hello</strong>", resp.content.decode())

@@ -121,11 +121,28 @@ class PosTest(TestCase):
         self.client.force_login(self.staff_user)
         resp = self.client.get(url)
         self.assertEqual(resp.status_code, 200)
-        products_data = json.loads(resp.context["pos_products_json"])
+        products_data = resp.context["pos_products"]
         product_ids = [p["id"] for p in products_data]
         self.assertIn(self.product1.id, product_ids)
         self.assertIn(self.product2.id, product_ids)
         self.assertNotIn(self.hidden_product.id, product_ids)
+
+    def test_pos_view_escapes_script_tag_in_product_name(self):
+        Product.objects.create(
+            stripe_product_id="prod_xss",
+            stripe_price_id="price_xss",
+            name="Bowl </script><script>alert(1)</script>",
+            slug="bowl-xss",
+            price=3000,
+            stock_quantity=1,
+            public=True,
+        )
+        self.client.force_login(self.staff_user)
+        resp = self.client.get(reverse("shop:pos"))
+        self.assertEqual(resp.status_code, 200)
+        html = resp.content.decode()
+        self.assertNotIn("</script><script>alert(1)</script>", html)
+        self.assertIn(r"\u003C/script\u003E", html)
 
     def test_pos_create_sale_validation_errors(self):
         self.client.force_login(self.staff_user)
@@ -629,85 +646,146 @@ class PosTest(TestCase):
             "status": "requires_payment_method",
         }
         mock_reader_process.return_value = {
-            "id": "tmr_Gv4sDw0KkwPJMA",
+            "id": "tmr_test_reader",
             "action": {"type": "process_payment_intent", "status": "in_progress"},
         }
 
-        resp = self.client.post(
-            reverse("shop:pos_create_sale"),
-            data=json.dumps(
-                {
-                    "items": [{"product_id": self.product1.id, "qty": 1}],
-                    "payment_method": "terminal",
-                    "customer_email": "reader@example.com",
-                }
-            ),
-            content_type="application/json",
-        )
-        self.assertEqual(resp.status_code, 200)
-        data = resp.json()
-        self.assertEqual(data["payment_method"], "terminal")
-        self.assertEqual(data["reader_id"], "tmr_Gv4sDw0KkwPJMA")
-        sale_id = data["sale_id"]
-
-        mock_pi_create.assert_called_once()
-        create_kwargs = mock_pi_create.call_args.kwargs
-        self.assertEqual(create_kwargs["payment_method_types"], ["card_present"])
-        self.assertEqual(create_kwargs["capture_method"], "automatic")
-        self.assertEqual(create_kwargs["amount"], 4500)
-        self.assertEqual(create_kwargs["currency"], "chf")
-        self.assertEqual(create_kwargs["receipt_email"], "reader@example.com")
-
-        mock_reader_process.assert_called_once_with(
-            "tmr_Gv4sDw0KkwPJMA",
-            payment_intent="pi_terminal_4500",
-        )
-
-        # Poll status when succeeded on Stripe
-        mock_pi_retrieve.return_value = {
-            "id": "pi_terminal_4500",
-            "amount": 4500,
-            "status": "succeeded",
-            "latest_charge": {"id": "ch_terminal_1"},
-        }
-        with patch("stripe.Charge.modify") as mock_charge_mod:
-            status_resp = self.client.get(
-                reverse("shop:pos_sale_status", kwargs={"sale_id": sale_id})
+        with self.settings(STRIPE_POS_READER_ID="tmr_test_reader"):
+            resp = self.client.post(
+                reverse("shop:pos_create_sale"),
+                data=json.dumps(
+                    {
+                        "items": [{"product_id": self.product1.id, "qty": 1}],
+                        "payment_method": "terminal",
+                        "customer_email": "reader@example.com",
+                    }
+                ),
+                content_type="application/json",
             )
-            self.assertEqual(status_resp.status_code, 200)
-            status_data = status_resp.json()
-            self.assertEqual(status_data["status"], "completed")
-            self.assertTrue(status_data["receipt_sent"])
-            self.assertEqual(status_data["updated_stocks"][str(self.product1.id)], 4)
-            mock_charge_mod.assert_called_once_with(
-                "ch_terminal_1", receipt_email="reader@example.com"
+            self.assertEqual(resp.status_code, 200)
+            data = resp.json()
+            self.assertEqual(data["payment_method"], "terminal")
+            self.assertEqual(data["reader_id"], "tmr_test_reader")
+            sale_id = data["sale_id"]
+
+            mock_pi_create.assert_called_once()
+            create_kwargs = mock_pi_create.call_args.kwargs
+            self.assertEqual(create_kwargs["payment_method_types"], ["card_present"])
+            self.assertEqual(create_kwargs["capture_method"], "automatic")
+            self.assertEqual(create_kwargs["amount"], 4500)
+            self.assertEqual(create_kwargs["currency"], "chf")
+            self.assertEqual(create_kwargs["receipt_email"], "reader@example.com")
+
+            mock_reader_process.assert_called_once_with(
+                "tmr_test_reader",
+                payment_intent="pi_terminal_4500",
             )
 
-        # Create a second terminal sale and cancel it (verifying Reader.cancel_action is called,
-        # and that exceptions from Reader.cancel_action / PaymentIntent.cancel are gracefully handled)
-        mock_pi_create.return_value = {"id": "pi_terminal_cancel"}
-        mock_reader_cancel.side_effect = RuntimeError("No active reader action")
-        mock_pi_cancel.side_effect = RuntimeError("Already canceled")
-        resp2 = self.client.post(
-            reverse("shop:pos_create_sale"),
-            data=json.dumps(
-                {
-                    "items": [{"product_id": self.product1.id, "qty": 1}],
-                    "payment_method": "terminal",
-                }
-            ),
-            content_type="application/json",
+            # Poll status when succeeded on Stripe
+            mock_pi_retrieve.return_value = {
+                "id": "pi_terminal_4500",
+                "amount": 4500,
+                "status": "succeeded",
+                "latest_charge": {"id": "ch_terminal_1"},
+            }
+            with patch("stripe.Charge.modify") as mock_charge_mod:
+                status_resp = self.client.get(
+                    reverse("shop:pos_sale_status", kwargs={"sale_id": sale_id})
+                )
+                self.assertEqual(status_resp.status_code, 200)
+                status_data = status_resp.json()
+                self.assertEqual(status_data["status"], "completed")
+                self.assertTrue(status_data["receipt_sent"])
+                self.assertEqual(
+                    status_data["updated_stocks"][str(self.product1.id)], 4
+                )
+                mock_charge_mod.assert_called_once_with(
+                    "ch_terminal_1", receipt_email="reader@example.com"
+                )
+
+            # Create a second terminal sale and cancel it (verifying Reader.cancel_action is called,
+            # and that exceptions from Reader.cancel_action / PaymentIntent.cancel are gracefully handled)
+            mock_pi_create.return_value = {"id": "pi_terminal_cancel"}
+            mock_reader_cancel.side_effect = RuntimeError("No active reader action")
+            mock_pi_cancel.side_effect = RuntimeError("Already canceled")
+            resp2 = self.client.post(
+                reverse("shop:pos_create_sale"),
+                data=json.dumps(
+                    {
+                        "items": [{"product_id": self.product1.id, "qty": 1}],
+                        "payment_method": "terminal",
+                    }
+                ),
+                content_type="application/json",
+            )
+            sale2_id = resp2.json()["sale_id"]
+            cancel_resp = self.client.post(
+                reverse("shop:pos_sale_status", kwargs={"sale_id": sale2_id}),
+                data=json.dumps({"action": "cancel"}),
+                content_type="application/json",
+            )
+            self.assertEqual(cancel_resp.status_code, 200)
+            self.assertEqual(cancel_resp.json()["status"], "canceled")
+            mock_reader_cancel.assert_called_once_with("tmr_test_reader")
+            mock_pi_cancel.assert_called_once_with("pi_terminal_cancel")
+
+    def test_pos_terminal_unconfigured_reader_rejected(self):
+        self.client.force_login(self.staff_user)
+        with self.settings(STRIPE_POS_READER_ID=""):
+            resp = self.client.post(
+                reverse("shop:pos_create_sale"),
+                data=json.dumps(
+                    {
+                        "items": [{"product_id": self.product1.id, "qty": 1}],
+                        "payment_method": "terminal",
+                    }
+                ),
+                content_type="application/json",
+            )
+            self.assertEqual(resp.status_code, 500)
+            self.assertEqual(PosSale.objects.count(), 0)
+
+    @patch("stripe.terminal.Reader.cancel_action")
+    @patch("stripe.PaymentIntent.cancel")
+    def test_pos_create_sale_cancels_superseded_stripe_payments(
+        self, mock_pi_cancel, mock_reader_cancel
+    ):
+        self.client.force_login(self.staff_user)
+        old_terminal_sale = PosSale.objects.create(
+            status=PosSale.STATUS_PENDING,
+            payment_method=PosSale.METHOD_TERMINAL,
+            subtotal_amount=4500,
+            total_amount=4500,
+            stripe_payment_intent_id="pi_old_terminal",
         )
-        sale2_id = resp2.json()["sale_id"]
-        cancel_resp = self.client.post(
-            reverse("shop:pos_sale_status", kwargs={"sale_id": sale2_id}),
-            data=json.dumps({"action": "cancel"}),
-            content_type="application/json",
+        old_twint_sale = PosSale.objects.create(
+            status=PosSale.STATUS_PENDING,
+            payment_method=PosSale.METHOD_TWINT,
+            subtotal_amount=4500,
+            total_amount=4500,
+            stripe_payment_intent_id="pi_old_twint",
         )
-        self.assertEqual(cancel_resp.status_code, 200)
-        self.assertEqual(cancel_resp.json()["status"], "canceled")
-        mock_reader_cancel.assert_called_once_with("tmr_Gv4sDw0KkwPJMA")
-        mock_pi_cancel.assert_called_once_with("pi_terminal_cancel")
+
+        with self.settings(STRIPE_POS_READER_ID="tmr_test_reader"):
+            resp = self.client.post(
+                reverse("shop:pos_create_sale"),
+                data=json.dumps(
+                    {
+                        "items": [{"product_id": self.product1.id, "qty": 1}],
+                        "payment_method": "tap_to_pay",
+                    }
+                ),
+                content_type="application/json",
+            )
+            self.assertEqual(resp.status_code, 200)
+
+        old_terminal_sale.refresh_from_db()
+        old_twint_sale.refresh_from_db()
+        self.assertEqual(old_terminal_sale.status, PosSale.STATUS_CANCELED)
+        self.assertEqual(old_twint_sale.status, PosSale.STATUS_CANCELED)
+        mock_reader_cancel.assert_called_once_with("tmr_test_reader")
+        canceled_pis = {call.args[0] for call in mock_pi_cancel.call_args_list}
+        self.assertEqual(canceled_pis, {"pi_old_terminal", "pi_old_twint"})
 
     @patch("stripe.terminal.Reader.process_payment_intent")
     @patch("stripe.PaymentIntent.create")
@@ -720,36 +798,37 @@ class PosTest(TestCase):
         mock_reader_process.side_effect = RuntimeError("Reader offline")
         mock_pi_cancel.side_effect = RuntimeError("Cancel failed too")
 
-        resp = self.client.post(
-            reverse("shop:pos_create_sale"),
-            data=json.dumps(
-                {
-                    "items": [{"product_id": self.product1.id, "qty": 1}],
-                    "payment_method": "terminal",
-                }
-            ),
-            content_type="application/json",
-        )
-        self.assertEqual(resp.status_code, 500)
-        mock_pi_cancel.assert_called_once_with("pi_terminal_err")
-        sale = PosSale.objects.first()
-        self.assertEqual(sale.status, PosSale.STATUS_CANCELED)
+        with self.settings(STRIPE_POS_READER_ID="tmr_test_reader"):
+            resp = self.client.post(
+                reverse("shop:pos_create_sale"),
+                data=json.dumps(
+                    {
+                        "items": [{"product_id": self.product1.id, "qty": 1}],
+                        "payment_method": "terminal",
+                    }
+                ),
+                content_type="application/json",
+            )
+            self.assertEqual(resp.status_code, 500)
+            mock_pi_cancel.assert_called_once_with("pi_terminal_err")
+            sale = PosSale.objects.first()
+            self.assertEqual(sale.status, PosSale.STATUS_CANCELED)
 
-        # Also test when PaymentIntent.create itself fails before reader call
-        mock_pi_create.side_effect = RuntimeError("Stripe PI create error")
-        mock_pi_cancel.reset_mock()
-        resp2 = self.client.post(
-            reverse("shop:pos_create_sale"),
-            data=json.dumps(
-                {
-                    "items": [{"product_id": self.product1.id, "qty": 1}],
-                    "payment_method": "terminal",
-                }
-            ),
-            content_type="application/json",
-        )
-        self.assertEqual(resp2.status_code, 500)
-        mock_pi_cancel.assert_not_called()
+            # Also test when PaymentIntent.create itself fails before reader call
+            mock_pi_create.side_effect = RuntimeError("Stripe PI create error")
+            mock_pi_cancel.reset_mock()
+            resp2 = self.client.post(
+                reverse("shop:pos_create_sale"),
+                data=json.dumps(
+                    {
+                        "items": [{"product_id": self.product1.id, "qty": 1}],
+                        "payment_method": "terminal",
+                    }
+                ),
+                content_type="application/json",
+            )
+            self.assertEqual(resp2.status_code, 500)
+            mock_pi_cancel.assert_not_called()
 
     @patch("stripe.PaymentIntent.modify")
     @patch("stripe.Webhook.construct_event")
@@ -906,7 +985,7 @@ class PosTest(TestCase):
         # Included in /pos/ when public=True & pos_only=True, excluded when public=False
         self.client.force_login(self.staff_user)
         pos_resp = self.client.get(reverse("shop:pos"))
-        pos_products = json.loads(pos_resp.context["pos_products_json"])
+        pos_products = pos_resp.context["pos_products"]
         pos_by_id = {p["id"]: p for p in pos_products}
         self.assertIn(pos_only_item.id, pos_by_id)
         self.assertTrue(pos_by_id[pos_only_item.id]["pos_only"])

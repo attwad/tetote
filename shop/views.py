@@ -38,6 +38,29 @@ logger = logging.getLogger(__name__)
 stripe.api_key = settings.STRIPE_SECRET_KEY
 
 
+def _get_pos_reader_id() -> str:
+    return (getattr(settings, "STRIPE_POS_READER_ID", "") or "").strip()
+
+
+def _cancel_stripe_pos_sale(sale: PosSale) -> None:
+    if sale.payment_method == PosSale.METHOD_TERMINAL:
+        reader_id = _get_pos_reader_id()
+        if reader_id:
+            try:
+                stripe.terminal.Reader.cancel_action(reader_id)
+            except Exception as e:
+                logger.warning(
+                    f"Could not cancel action on Stripe Terminal Reader '{reader_id}': {e}"
+                )
+    if sale.stripe_payment_intent_id:
+        try:
+            stripe.PaymentIntent.cancel(sale.stripe_payment_intent_id)
+        except Exception as e:
+            logger.warning(
+                f"Could not cancel Stripe PaymentIntent '{sale.stripe_payment_intent_id}': {e}"
+            )
+
+
 class HomeView(TemplateView):
     template_name = "shop/home.html"
 
@@ -132,7 +155,9 @@ class ProductInfoView(View):
 
     def get(self, request: HttpRequest, *args: Any, **kwargs: Any) -> JsonResponse:
         price_ids = request.GET.getlist("price_ids[]")
-        products = Product.objects.filter(stripe_price_id__in=price_ids, pos_only=False)
+        products = Product.objects.filter(
+            stripe_price_id__in=price_ids, public=True, pos_only=False
+        )
         data = []
         for p in products:
             data.append(
@@ -297,7 +322,7 @@ class CreateCheckoutSessionView(View):
         with transaction.atomic():
             price_ids = list(aggregated_items.keys())
             products = Product.objects.select_for_update().filter(
-                stripe_price_id__in=price_ids, pos_only=False
+                stripe_price_id__in=price_ids, public=True, pos_only=False
             )
             product_map = {p.stripe_price_id: p for p in products}
 
@@ -399,7 +424,7 @@ class PosView(UserPassesTestMixin, TemplateView):
                     "glaze_name": p.glaze.name if p.glaze else "",
                 }
             )
-        context["pos_products_json"] = json.dumps(pos_products)
+        context["pos_products"] = pos_products
         context["brands"] = (
             Brand.objects.filter(products__public=True).distinct().order_by("name")
         )
@@ -408,10 +433,7 @@ class PosView(UserPassesTestMixin, TemplateView):
             .distinct()
             .order_by("name")
         )
-        context["pos_reader_id"] = (
-            getattr(settings, "STRIPE_POS_READER_ID", "tmr_Gv4sDw0KkwPJMA")
-            or "tmr_Gv4sDw0KkwPJMA"
-        )
+        context["pos_reader_id"] = _get_pos_reader_id()
         return context
 
 
@@ -468,6 +490,12 @@ class PosCreateSaleView(UserPassesTestMixin, View):
         if not aggregated_items:
             return JsonResponse({"error": _("Invalid items selected")}, status=400)
 
+        if payment_method == PosSale.METHOD_TERMINAL and not _get_pos_reader_id():
+            return JsonResponse(
+                {"error": _("POS card reader is not configured")}, status=500
+            )
+
+        previous_pending_sales: list[PosSale] = []
         with transaction.atomic():
             product_ids = list(aggregated_items.keys())
             products = Product.objects.select_for_update().filter(
@@ -507,9 +535,15 @@ class PosCreateSaleView(UserPassesTestMixin, View):
                 )
 
             # Cancel any previous pending POS sales so only one is active at a time
-            PosSale.objects.filter(status=PosSale.STATUS_PENDING).update(
-                status=PosSale.STATUS_CANCELED
+            previous_pending_sales = list(
+                PosSale.objects.select_for_update().filter(
+                    status=PosSale.STATUS_PENDING
+                )
             )
+            if previous_pending_sales:
+                PosSale.objects.filter(
+                    id__in=[s.id for s in previous_pending_sales]
+                ).update(status=PosSale.STATUS_CANCELED)
 
             sale = PosSale.objects.create(
                 status=PosSale.STATUS_PENDING,
@@ -527,10 +561,11 @@ class PosCreateSaleView(UserPassesTestMixin, View):
                     unit_price=unit_price,
                 )
 
-        reader_id = (
-            getattr(settings, "STRIPE_POS_READER_ID", "tmr_Gv4sDw0KkwPJMA")
-            or "tmr_Gv4sDw0KkwPJMA"
-        )
+        # Cancel superseded Stripe PaymentIntents / Terminal Reader actions outside DB lock
+        for prev_sale in previous_pending_sales:
+            _cancel_stripe_pos_sale(prev_sale)
+
+        reader_id = _get_pos_reader_id()
 
         if payment_method == PosSale.METHOD_TERMINAL:
             summary = sale.items_summary()
@@ -724,24 +759,7 @@ class PosSaleStatusView(UserPassesTestMixin, View):
             if sale.status == PosSale.STATUS_PENDING:
                 sale.status = PosSale.STATUS_CANCELED
                 sale.save(update_fields=["status"])
-                if sale.payment_method == PosSale.METHOD_TERMINAL:
-                    reader_id = (
-                        getattr(settings, "STRIPE_POS_READER_ID", "tmr_Gv4sDw0KkwPJMA")
-                        or "tmr_Gv4sDw0KkwPJMA"
-                    )
-                    try:
-                        stripe.terminal.Reader.cancel_action(reader_id)
-                    except Exception as e:
-                        logger.warning(
-                            f"Could not cancel action on Stripe Terminal Reader '{reader_id}': {e}"
-                        )
-                if sale.stripe_payment_intent_id:
-                    try:
-                        stripe.PaymentIntent.cancel(sale.stripe_payment_intent_id)
-                    except Exception as e:
-                        logger.warning(
-                            f"Could not cancel Stripe PaymentIntent '{sale.stripe_payment_intent_id}': {e}"
-                        )
+                _cancel_stripe_pos_sale(sale)
             return JsonResponse(self._serialize_sale(sale))
 
         if action == "send_receipt":

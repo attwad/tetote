@@ -191,7 +191,16 @@ STRIPE_PUBLIC_KEY = env("STRIPE_PUBLIC_KEY", default="")
 STRIPE_SECRET_KEY = env("STRIPE_SECRET_KEY", default="")
 STRIPE_WEBHOOK_SECRET = env("STRIPE_WEBHOOK_SECRET", default="")
 STRIPE_SHIPPING_RATES = env.list("STRIPE_SHIPPING_RATES", default=[])
-STRIPE_POS_READER_ID = env("STRIPE_POS_READER_ID", default="tmr_Gv4sDw0KkwPJMA")
+STRIPE_POS_READER_ID = env("STRIPE_POS_READER_ID", default="")
+
+# Markdownx upload restrictions (disallow SVG to prevent stored XSS)
+MARKDOWNX_UPLOAD_CONTENT_TYPES = (
+    "image/jpeg",
+    "image/png",
+    "image/gif",
+    "image/webp",
+)
+MARKDOWNX_UPLOAD_MAX_SIZE = 5 * 1024 * 1024  # 5 MB
 
 # Umami Analytics
 UMAMI_WEBSITE_ID = env("UMAMI_WEBSITE_ID", default="")

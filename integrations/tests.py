@@ -8,6 +8,7 @@ from django.db import connection
 from django.test import TestCase, TransactionTestCase
 from django.urls import reverse
 
+from integrations.models import ProcessedCheckoutSession
 from integrations.views import (
     get_attr_or_key,
     handle_checkout_completed,
@@ -275,7 +276,7 @@ class StripeIntegrationTest(TestCase):
         mock_item = MagicMock()
         mock_item.price.id = "price_test"
         mock_item.quantity = 2
-        mock_list_items.return_value.data = [mock_item]
+        mock_list_items.return_value.auto_paging_iter.return_value = [mock_item]
 
         url = reverse("stripe_webhook")
         response = self.client.post(
@@ -288,6 +289,26 @@ class StripeIntegrationTest(TestCase):
         self.assertEqual(response.status_code, 200)
         product.refresh_from_db()
         self.assertEqual(product.stock_quantity, 8)
+        mock_list_items.assert_called_once_with("cs_test", limit=100)
+        self.assertTrue(
+            ProcessedCheckoutSession.objects.filter(session_id="cs_test").exists()
+        )
+        self.assertEqual(
+            str(ProcessedCheckoutSession.objects.get(session_id="cs_test")), "cs_test"
+        )
+
+        # Duplicate webhook delivery must be idempotent (no second stock decrement)
+        response_dup = self.client.post(
+            url,
+            data=b"payload",
+            content_type="application/json",
+            HTTP_STRIPE_SIGNATURE="sig",
+        )
+        self.assertEqual(response_dup.status_code, 200)
+        product.refresh_from_db()
+        self.assertEqual(product.stock_quantity, 8)
+        # Fast-path prevented even re-fetching line items from Stripe
+        self.assertEqual(mock_list_items.call_count, 1)
 
     @patch("stripe.Webhook.construct_event")
     def test_stripe_webhook_invalid_payload(self, mock_construct, mock_requests_get):
@@ -346,10 +367,6 @@ class StripeIntegrationTest(TestCase):
     def test_stripe_webhook_unconfigured_secret(
         self, mock_construct, mock_requests_get
     ):
-        mock_construct.return_value = {
-            "type": "unhandled.event",
-            "data": {"object": {}},
-        }
         with self.settings(STRIPE_WEBHOOK_SECRET=""):
             response = self.client.post(
                 reverse("stripe_webhook"),
@@ -357,7 +374,12 @@ class StripeIntegrationTest(TestCase):
                 content_type="application/json",
                 HTTP_STRIPE_SIGNATURE="sig",
             )
-            self.assertEqual(response.status_code, 200)
+            self.assertEqual(response.status_code, 500)
+            mock_construct.assert_not_called()
+
+    def test_stripe_webhook_rejects_get(self, mock_requests_get):
+        response = self.client.get(reverse("stripe_webhook"))
+        self.assertEqual(response.status_code, 405)
 
     @patch("stripe.Webhook.construct_event")
     def test_stripe_webhook_unexpected_construction_error(
@@ -525,13 +547,20 @@ class StripeIntegrationTest(TestCase):
             handle_checkout_completed({"id": "cs_err"})
 
     @patch("stripe.checkout.Session.list_line_items")
+    def test_handle_checkout_completed_missing_session_id(
+        self, mock_list_items, mock_requests_get
+    ):
+        handle_checkout_completed({})
+        mock_list_items.assert_not_called()
+
+    @patch("stripe.checkout.Session.list_line_items")
     def test_handle_checkout_completed_missing_price_id(
         self, mock_list_items, mock_requests_get
     ):
         mock_item = MagicMock()
         mock_item.price = None
         mock_item.quantity = 1
-        mock_list_items.return_value.data = [mock_item]
+        mock_list_items.return_value.auto_paging_iter.return_value = [mock_item]
 
         handle_checkout_completed({"id": "cs_no_price"})
 
@@ -542,23 +571,164 @@ class StripeIntegrationTest(TestCase):
         mock_item = MagicMock()
         mock_item.price.id = "price_unmatched"
         mock_item.quantity = 2
-        mock_list_items.return_value.data = [mock_item]
+        mock_list_items.return_value.auto_paging_iter.return_value = [mock_item]
 
         handle_checkout_completed({"id": "cs_unmatched"})
 
     @patch("stripe.checkout.Session.list_line_items")
-    def test_handle_checkout_completed_update_exception(
+    def test_handle_checkout_completed_update_exception_rolls_back_idempotency(
         self, mock_list_items, mock_requests_get
     ):
         mock_item = MagicMock()
         mock_item.price.id = "price_err"
         mock_item.quantity = 1
-        mock_list_items.return_value.data = [mock_item]
+        mock_list_items.return_value.auto_paging_iter.return_value = [mock_item]
 
         with patch("shop.models.Product.objects.filter") as mock_filter:
             mock_filter.side_effect = RuntimeError("Update failure")
             with self.assertRaises(RuntimeError):
                 handle_checkout_completed({"id": "cs_fail"})
+
+        # Transaction rolled back so a Stripe retry can still process cs_fail
+        self.assertFalse(
+            ProcessedCheckoutSession.objects.filter(session_id="cs_fail").exists()
+        )
+
+    @patch("stripe.checkout.Session.list_line_items")
+    def test_handle_checkout_completed_race_condition_get_or_create(
+        self, mock_list_items, mock_requests_get
+    ):
+        product = Product.objects.create(
+            stripe_product_id="prod_race",
+            stripe_price_id="price_race",
+            name="Race Product",
+            slug="race-product",
+            price=1000,
+            stock_quantity=5,
+            public=True,
+        )
+        mock_item = MagicMock()
+        mock_item.price.id = "price_race"
+        mock_item.quantity = 1
+        mock_list_items.return_value.auto_paging_iter.return_value = [mock_item]
+
+        # Simulate concurrent worker inserting ProcessedCheckoutSession between
+        # the fast-path check and the atomic get_or_create
+        with patch.object(
+            ProcessedCheckoutSession.objects,
+            "get_or_create",
+            return_value=(ProcessedCheckoutSession(session_id="cs_race"), False),
+        ):
+            handle_checkout_completed({"id": "cs_race"})
+
+        product.refresh_from_db()
+        self.assertEqual(product.stock_quantity, 5)
+
+    def test_sync_product_unique_slug_and_non_ascii_fallback(self, mock_requests_get):
+        sync_product({"id": "prod_dup_1", "name": "Matcha Bowl", "images": []})
+        sync_product({"id": "prod_dup_2", "name": "Matcha Bowl", "images": []})
+        sync_product({"id": "prod_jp_1", "name": "陶器", "images": []})
+
+        p1 = Product.objects.get(stripe_product_id="prod_dup_1")
+        p2 = Product.objects.get(stripe_product_id="prod_dup_2")
+        p_jp = Product.objects.get(stripe_product_id="prod_jp_1")
+        self.assertEqual(p1.slug, "matcha-bowl")
+        self.assertEqual(p2.slug, "matcha-bowl-2")
+        self.assertEqual(p_jp.slug, "prod_jp_1")
+
+    @patch("stripe.Price.retrieve")
+    @patch("stripe.Price.list")
+    @patch("stripe.Product.list")
+    def test_sync_stripe_prefers_default_price_and_newest_fallback(
+        self,
+        mock_product_list,
+        mock_price_list,
+        mock_price_retrieve,
+        mock_requests_get,
+    ):
+        # Product 1: expanded active default_price -> should NOT call Price.list
+        mock_p1 = MockObject(
+            {
+                "id": "prod_def_exp",
+                "name": "Default Expanded",
+                "images": [],
+                "metadata": {},
+                "default_price": MockObject(
+                    {
+                        "id": "price_def_exp",
+                        "product": "prod_def_exp",
+                        "unit_amount": 3200,
+                        "active": True,
+                    }
+                ),
+            }
+        )
+        # Product 2: string default_price ID -> should retrieve it directly
+        mock_p2 = MockObject(
+            {
+                "id": "prod_def_str",
+                "name": "Default String",
+                "images": [],
+                "metadata": {},
+                "default_price": "price_def_str",
+            }
+        )
+        mock_price_retrieve.return_value = MockObject(
+            {
+                "id": "price_def_str",
+                "product": "prod_def_str",
+                "unit_amount": 4100,
+                "active": True,
+            }
+        )
+        # Product 3: no default_price -> should pick FIRST (newest) active price from Price.list
+        mock_p3 = MockObject(
+            {
+                "id": "prod_multi_price",
+                "name": "Multi Price",
+                "images": [],
+                "metadata": {},
+            }
+        )
+        mock_price_list.return_value.auto_paging_iter.return_value = [
+            MockObject(
+                {
+                    "id": "price_newest",
+                    "product": "prod_multi_price",
+                    "unit_amount": 5500,
+                    "active": True,
+                }
+            ),
+            MockObject(
+                {
+                    "id": "price_older",
+                    "product": "prod_multi_price",
+                    "unit_amount": 2000,
+                    "active": True,
+                }
+            ),
+        ]
+
+        mock_product_list.return_value.auto_paging_iter.return_value = [
+            mock_p1,
+            mock_p2,
+            mock_p3,
+        ]
+
+        call_command("sync_stripe", stdout=StringIO())
+
+        self.assertEqual(
+            Product.objects.get(stripe_product_id="prod_def_exp").stripe_price_id,
+            "price_def_exp",
+        )
+        self.assertEqual(
+            Product.objects.get(stripe_product_id="prod_def_str").stripe_price_id,
+            "price_def_str",
+        )
+        p3 = Product.objects.get(stripe_product_id="prod_multi_price")
+        self.assertEqual(p3.stripe_price_id, "price_newest")
+        self.assertEqual(p3.price, 5500)
+        mock_price_list.assert_called_once_with(product="prod_multi_price", active=True)
 
     @patch("stripe.Price.list")
     @patch("stripe.Product.list")

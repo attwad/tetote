@@ -12,7 +12,9 @@ dependencies = [
     "django-modeltranslation>=0.19.19",
     "gunicorn>=25.3.0",
     "markdown>=3.5.2",
+    "nh3>=0.3.8",
     "pillow>=13.0.0",
+    "requests>=2.34.2",
     "stripe>=14.4.0",
 ]
 

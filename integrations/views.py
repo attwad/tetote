@@ -13,7 +13,9 @@ from django.http import HttpRequest, HttpResponse
 from django.utils import timezone
 from django.utils.text import slugify
 from django.views.decorators.csrf import csrf_exempt
+from django.views.decorators.http import require_POST
 
+from integrations.models import ProcessedCheckoutSession
 from shop.models import PosSale, Product, ProductImage
 
 logger = logging.getLogger(__name__)
@@ -44,6 +46,7 @@ def get_attr_or_key(obj: Any, key: str, default: Any = None) -> Any:
 
 
 @csrf_exempt
+@require_POST
 def stripe_webhook(request: HttpRequest) -> HttpResponse:
     payload = request.body
     sig_header = request.META.get("HTTP_STRIPE_SIGNATURE")
@@ -51,6 +54,7 @@ def stripe_webhook(request: HttpRequest) -> HttpResponse:
 
     if not endpoint_secret:
         logger.error("STRIPE_WEBHOOK_SECRET is not configured in settings")
+        return HttpResponse(status=500)
 
     try:
         event: stripe.Event = stripe.Webhook.construct_event(
@@ -97,6 +101,23 @@ def stripe_webhook(request: HttpRequest) -> HttpResponse:
     return HttpResponse(status=200)
 
 
+def _generate_unique_product_slug(
+    stripe_name: str, product_id: str, metadata_slug: Optional[str] = None
+) -> str:
+    base_slug = (
+        slugify(metadata_slug or "")
+        or slugify(stripe_name)
+        or slugify(product_id)
+        or "product"
+    )[:240]
+    candidate = base_slug
+    counter = 2
+    while Product.objects.filter(slug=candidate).exists():
+        candidate = f"{base_slug}-{counter}"
+        counter += 1
+    return candidate
+
+
 def sync_product(product_data: StripePayload) -> None:
     """
     Syncs a single product from Stripe.
@@ -110,7 +131,7 @@ def sync_product(product_data: StripePayload) -> None:
     images: List[str] = get_attr_or_key(product_data, "images", [])
     stripe_name: str = get_attr_or_key(product_data, "name", "")
     metadata: StripePayload = get_attr_or_key(product_data, "metadata", {})
-    slug: str = get_attr_or_key(metadata, "slug") or slugify(stripe_name)
+    metadata_slug: Optional[str] = get_attr_or_key(metadata, "slug")
 
     created_timestamp: Optional[int] = get_attr_or_key(product_data, "created")
     if created_timestamp:
@@ -125,16 +146,25 @@ def sync_product(product_data: StripePayload) -> None:
     images_to_download: List[Tuple[ProductImage, str, int]] = []
     try:
         with transaction.atomic():
-            product, created = Product.objects.get_or_create(
-                stripe_product_id=product_id,
-                defaults={
-                    "name": stripe_name,  # Initial name
-                    "stripe_name": stripe_name,
-                    "slug": slug,
-                    "price": 0,  # Placeholder until price event arrives
-                    "date_added": date_added,
-                },
-            )
+            product = Product.objects.filter(stripe_product_id=product_id).first()
+            if product is None:
+                slug = _generate_unique_product_slug(
+                    stripe_name=stripe_name,
+                    product_id=product_id,
+                    metadata_slug=metadata_slug,
+                )
+                product, created = Product.objects.get_or_create(
+                    stripe_product_id=product_id,
+                    defaults={
+                        "name": stripe_name,  # Initial name
+                        "stripe_name": stripe_name,
+                        "slug": slug,
+                        "price": 0,  # Placeholder until price event arrives
+                        "date_added": date_added,
+                    },
+                )
+            else:
+                created = False
 
             # Surgical update: only touch fields that belong to the Stripe Product object
             # and that we WANT to keep in sync even after creation.
@@ -225,13 +255,27 @@ def sync_price(price_data: StripePayload) -> None:
 
 def handle_checkout_completed(session: StripePayload) -> None:
     """
-    Decrement stock levels on successful checkout.
+    Idempotently decrement stock levels on successful checkout across all line items.
     """
     session_id: Optional[str] = get_attr_or_key(session, "id")
+    if not session_id:
+        logger.error(f"Stripe checkout session payload missing 'id': {session}")
+        return
+
     logger.info(f"Handling checkout.session.completed for session: {session_id}")
 
+    if ProcessedCheckoutSession.objects.filter(session_id=session_id).exists():
+        logger.info(
+            f"Checkout session '{session_id}' already processed; skipping stock decrement"
+        )
+        return
+
     try:
-        line_items = stripe.checkout.Session.list_line_items(session_id)
+        line_items = list(
+            stripe.checkout.Session.list_line_items(
+                session_id, limit=100
+            ).auto_paging_iter()
+        )
     except Exception as e:
         logger.exception(
             f"Failed to retrieve line items from Stripe for session '{session_id}': {e}"
@@ -239,7 +283,16 @@ def handle_checkout_completed(session: StripePayload) -> None:
         raise
 
     with transaction.atomic():
-        for item in line_items.data:
+        _, created = ProcessedCheckoutSession.objects.get_or_create(
+            session_id=session_id
+        )
+        if not created:
+            logger.info(
+                f"Checkout session '{session_id}' already processed; skipping stock decrement"
+            )
+            return
+
+        for item in line_items:
             price_obj: StripePayload = get_attr_or_key(item, "price")
             price_id: Optional[str] = get_attr_or_key(price_obj, "id")
             quantity: int = get_attr_or_key(item, "quantity", 0)
