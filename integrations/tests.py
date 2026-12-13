@@ -4,7 +4,7 @@ from unittest.mock import MagicMock, patch
 import requests
 import stripe
 from django.core.management import call_command
-from django.db import connection
+from django.db import connection, transaction
 from django.test import TestCase, TransactionTestCase, override_settings
 from django.urls import reverse
 
@@ -89,6 +89,9 @@ class StripeIntegrationTest(TestCase):
             stripe_product_id="prod_overwrite_test",
             stripe_price_id="price_fixed",
             name="Original",
+            name_ja="Local Japanese name",
+            description="Local description",
+            description_ja="Local Japanese description",
             stripe_name="Original",
             slug="original",
             price=9900,
@@ -100,6 +103,8 @@ class StripeIntegrationTest(TestCase):
         product_data = {
             "id": "prod_overwrite_test",
             "name": "Updated Name",
+            "description": "Provider description",
+            "stock_quantity": 99,
             "images": ["http://test.com/new.jpg"],
             "created": 1700000000,
         }
@@ -111,6 +116,11 @@ class StripeIntegrationTest(TestCase):
         # Price must remain unchanged
         self.assertEqual(product.price, 9900)
         self.assertEqual(product.stripe_price_id, "price_fixed")
+        self.assertEqual(product.stock_quantity, 5)
+        self.assertEqual(product.name, "Original")
+        self.assertEqual(product.name_ja, "Local Japanese name")
+        self.assertEqual(product.description, "Local description")
+        self.assertEqual(product.description_ja, "Local Japanese description")
 
     def test_sync_product_does_not_overwrite_manual_date(self, mock_requests_get):
         import datetime
@@ -401,8 +411,12 @@ class StripeIntegrationTest(TestCase):
             stripe_product_id="prod_webhook_price",
             stripe_price_id="price_old",
             name="Prod Price",
+            name_ja="Local Japanese name",
+            description="Local description",
+            description_ja="Local Japanese description",
             slug="prod-price",
             price=1000,
+            stock_quantity=9,
             public=True,
         )
         mock_construct.return_value = {
@@ -426,6 +440,11 @@ class StripeIntegrationTest(TestCase):
         product.refresh_from_db()
         self.assertEqual(product.price, 4500)
         self.assertEqual(product.stripe_price_id, "price_new")
+        self.assertEqual(product.stock_quantity, 9)
+        self.assertEqual(product.name, "Prod Price")
+        self.assertEqual(product.name_ja, "Local Japanese name")
+        self.assertEqual(product.description, "Local description")
+        self.assertEqual(product.description_ja, "Local Japanese description")
 
     @patch("stripe.Webhook.construct_event")
     def test_stripe_webhook_unhandled_event(self, mock_construct, mock_requests_get):
@@ -742,6 +761,106 @@ class StripeIntegrationTest(TestCase):
             with self.assertRaises(stripe.error.APIConnectionError):
                 call_command("sync_stripe", stdout=out)
         self.assertIn("Stripe API error after 3 attempts", out.getvalue())
+
+
+class CheckoutStockTest(TransactionTestCase):
+    def setUp(self):
+        self.list_line_items = self.enterContext(
+            patch("stripe.checkout.Session.list_line_items")
+        )
+
+    def create_product(self, slug, stock, price_id="price_fixture"):
+        return Product.objects.create(
+            stripe_product_id=f"prod_{slug}",
+            stripe_price_id=price_id,
+            name=slug,
+            slug=slug,
+            price=1000,
+            stock_quantity=stock,
+        )
+
+    def set_line_items(self, *lines):
+        self.list_line_items.return_value.auto_paging_iter.return_value = [
+            {"price": {"id": price_id}, "quantity": quantity}
+            for price_id, quantity in lines
+        ]
+
+    def test_exact_fill_and_next_checkout_warns_only_after_commit(self):
+        product = self.create_product("fixture", 4)
+        self.set_line_items((product.stripe_price_id, 4))
+        with self.assertNoLogs("integrations.views", level="WARNING"):
+            handle_checkout_completed({"id": "cs_exact_fill"})
+        product.refresh_from_db()
+        self.assertEqual(product.stock_quantity, 0)
+
+        self.set_line_items((product.stripe_price_id, 2))
+        with self.assertLogs("integrations.views", level="WARNING") as warnings:
+            with transaction.atomic():
+                handle_checkout_completed({"id": "cs_after_fill"})
+                product.refresh_from_db()
+                self.assertEqual(product.stock_quantity, 0)
+                self.assertEqual(warnings.records, [])
+
+        self.assertEqual(len(warnings.records), 1)
+        self.assertEqual(
+            warnings.records[0].getMessage(),
+            f"Checkout oversell for product {product.pk}. Requested 2, available 0, shortage 2.",
+        )
+        self.assertEqual(ProcessedCheckoutSession.objects.count(), 2)
+
+    def test_duplicate_price_rows_and_repeated_lines_use_current_stock(self):
+        first = self.create_product("first", 4)
+        second = self.create_product("second", 8)
+        self.set_line_items((first.stripe_price_id, 6), (first.stripe_price_id, 4))
+
+        with self.assertLogs("integrations.views", level="WARNING") as warnings:
+            handle_checkout_completed({"id": "cs_repeated_price"})
+            first.refresh_from_db()
+            second.refresh_from_db()
+            self.assertEqual((first.stock_quantity, second.stock_quantity), (0, 0))
+        self.assertCountEqual(
+            [record.getMessage() for record in warnings.records],
+            [
+                f"Checkout oversell for product {first.pk}. Requested 6, available 4, shortage 2.",
+                f"Checkout oversell for product {first.pk}. Requested 4, available 0, shortage 4.",
+                f"Checkout oversell for product {second.pk}. Requested 4, available 2, shortage 2.",
+            ],
+        )
+
+        with self.assertNoLogs("integrations.views", level="WARNING"):
+            handle_checkout_completed({"id": "cs_repeated_price"})
+        first.refresh_from_db()
+        second.refresh_from_db()
+        self.assertEqual((first.stock_quantity, second.stock_quantity), (0, 0))
+        self.assertEqual(ProcessedCheckoutSession.objects.count(), 1)
+        self.list_line_items.assert_called_once_with("cs_repeated_price", limit=100)
+
+    def test_rolled_back_checkout_discards_warning_and_can_retry(self):
+        product = self.create_product("rollback", 4)
+        self.set_line_items((product.stripe_price_id, 6))
+
+        with self.assertNoLogs("integrations.views", level="WARNING"):
+            with self.assertRaisesMessage(RuntimeError, "Abort checkout"):
+                with transaction.atomic():
+                    handle_checkout_completed({"id": "cs_rollback"})
+                    self.assertTrue(
+                        ProcessedCheckoutSession.objects.filter(
+                            session_id="cs_rollback"
+                        ).exists()
+                    )
+                    raise RuntimeError("Abort checkout")
+
+        product.refresh_from_db()
+        self.assertEqual(product.stock_quantity, 4)
+        self.assertFalse(ProcessedCheckoutSession.objects.exists())
+
+        with self.assertLogs("integrations.views", level="WARNING") as warnings:
+            handle_checkout_completed({"id": "cs_rollback"})
+        self.assertEqual(len(warnings.records), 1)
+        product.refresh_from_db()
+        self.assertEqual(product.stock_quantity, 0)
+        self.assertTrue(ProcessedCheckoutSession.objects.exists())
+        self.assertEqual(self.list_line_items.call_count, 2)
 
 
 class StripeAtomicSeparationTest(TransactionTestCase):
