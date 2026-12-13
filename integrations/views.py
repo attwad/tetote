@@ -1,6 +1,7 @@
 import datetime
 import logging
 import os
+from functools import partial
 from typing import Any, Dict, List, Optional, Tuple, Union
 
 import requests
@@ -9,6 +10,7 @@ from django.conf import settings
 from django.core.files.base import ContentFile
 from django.db import transaction
 from django.db.models import F
+from django.db.models.functions import Greatest
 from django.http import HttpRequest, HttpResponse
 from django.utils import timezone
 from django.utils.text import slugify
@@ -304,17 +306,39 @@ def handle_checkout_completed(session: StripePayload) -> None:
                 continue
 
             try:
-                updated_count = Product.objects.filter(stripe_price_id=price_id).update(
-                    stock_quantity=F("stock_quantity") - quantity
+                products = Product.objects.filter(stripe_price_id=price_id)
+                # Observe and update the same rows. A price can match multiple products.
+                locked_stocks = list(
+                    products.select_for_update()
+                    .order_by("pk")
+                    .values_list("pk", "stock_quantity")
                 )
-                if updated_count == 0:
+                if not locked_stocks:
                     logger.warning(
                         f"No product found with stripe_price_id '{price_id}' when decrementing stock by {quantity} for session '{session_id}'"
                     )
-                else:
-                    logger.info(
-                        f"Successfully decremented stock by {quantity} for stripe_price_id '{price_id}' (session: {session_id})"
-                    )
+                    continue
+
+                Product.objects.filter(pk__in=[pk for pk, _ in locked_stocks]).update(
+                    stock_quantity=Greatest(F("stock_quantity") - quantity, 0)
+                )
+                for pk, previous_stock in locked_stocks:
+                    available = max(previous_stock, 0)
+                    if quantity > available:
+                        transaction.on_commit(
+                            partial(
+                                logger.warning,
+                                "Checkout oversell for product %s. Requested %s, available %s, shortage %s.",
+                                pk,
+                                quantity,
+                                available,
+                                quantity - available,
+                            ),
+                            robust=True,
+                        )
+                logger.info(
+                    f"Updated checkout stock for stripe_price_id '{price_id}' (session: {session_id})"
+                )
             except Exception as e:
                 logger.exception(
                     f"Error updating stock for price_id '{price_id}' in session '{session_id}': {e}"
